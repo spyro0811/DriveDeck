@@ -285,10 +285,10 @@ export function mountModule(root, tile, source, actions, prefix, toggleVisualize
           const { width, height } = canvas.getBoundingClientRect();
           car.style.top = surroundingPosition(0, 0, width, height).y + 'px';
           const visual = vehicleVisual(data);
-          if (asset !== visual.asset || rear.hidden === Boolean(visual.asset)) {
+          if (asset !== visual.asset || rear.hasAttribute('hidden') === Boolean(visual.asset)) {
             asset = visual.asset;
-            rear.hidden = !asset;
-            fallback.hidden = Boolean(asset);
+            rear.toggleAttribute('hidden', !asset);
+            fallback.toggleAttribute('hidden', Boolean(asset));
             if (asset) {
               rear.setAttribute('viewBox', visual.viewBox.join(' '));
               image.setAttribute('width', visual.width);

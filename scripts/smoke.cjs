@@ -5,19 +5,29 @@ const until=async code=>{for(let i=0;i<120;i++){if(await js(code))return;await d
 try{
 await check('Desktop boot, lyrics IPC and retired settings migration',async()=>{await until("document.getElementById('app').dataset.ready==='true'");const reserve=dgram.createSocket('udp4');await new Promise(r=>reserve.bind(0,'127.0.0.1',r));port=reserve.address().port;await new Promise(r=>reserve.close(r));const initial=await js(`window.driveDeck.updateSettings({port:${port},deck:'classic',miniPlayerView:'lyrics',autoDeck:false,demo:false,animatedArtwork:false})`);assert.equal(initial.ok,true);await until("document.getElementById('app').dataset.deck==='ultra'");const state=await js('window.driveDeck.bootstrap()');assert.equal(state.settings.miniPlayerView,'lyrics');assert.equal(state.lyrics,undefined);assert.equal(await js("typeof window.driveDeck.lyrics"),'function');assert.equal(await js("document.querySelector('select#deck-select')"),null);});
 await check('Window resolution applies, validates dimensions and saves for restart',async()=>{const result=await js('window.driveDeck.setResolution(1280,720)');assert.equal(result.ok,true);await delay(150);assert.deepEqual(window.getContentSize(),[1280,720]);assert.equal(JSON.parse(fs.readFileSync(settingsFile)).windowWidth,1280);assert.equal((await js('window.driveDeck.setResolution(12,12)')).ok,false);await js('window.driveDeck.setResolution(1560,650)');});
-await check('Deck library displays all 16 actual dashboard images and no retired decks',async()=>{await js("document.getElementById('deck-library-button').click()");await until("document.getElementById('deck-library').open&&[...document.querySelectorAll('#deck-grid img')].every(i=>i.complete&&i.naturalWidth>0)");assert.equal(await js("document.querySelectorAll('[data-deck-choice]').length"),16);assert.equal(await js("document.querySelector('[data-deck-choice=classic],[data-deck-choice=scenes]')"),null);await shot('deck-library');await shot('deck-library-compact',1000,600);await js("document.getElementById('deck-library-close').click()");});
+await check('Deck library displays all 17 actual dashboard images and no retired decks',async()=>{await js("document.getElementById('deck-library-button').click()");await until("document.getElementById('deck-library').open&&[...document.querySelectorAll('#deck-grid img')].every(i=>i.complete&&i.naturalWidth>0)");assert.equal(await js("document.querySelectorAll('[data-deck-choice]').length"),17);assert.equal(await js("document.querySelector('[data-deck-choice=classic],[data-deck-choice=scenes]')"),null);await shot('deck-library');await shot('deck-library-compact',1000,600);await js("document.getElementById('deck-library-close').click()");});
 await check('New deck cards return to library order once viewed', async () => {
   const cards = () => js("[...document.querySelectorAll('#deck-grid .deck-choice')].map(card => [card.dataset.deckChoice, !!card.querySelector('.deck-new-tag')])");
-  assert.deepEqual((await cards()).slice(0, 3), [['modular', true], ['lyrics', true], ['martin', false]]);
-  for (const deck of ['modular', 'lyrics']) {
+  assert.deepEqual((await cards()).slice(0, 4), [['gt-atlas', true], ['modular', true], ['lyrics', true], ['martin', false]]);
+  for (const deck of ['gt-atlas', 'modular', 'lyrics']) {
     await js(`document.getElementById('deck-library-button').click(); document.querySelector('[data-deck-choice=${deck}]').click()`);
     await until(`!document.getElementById('deck-library').open && !document.querySelector('[data-deck-choice=${deck}] .deck-new-tag')`);
   }
   assert.deepEqual((await cards()).slice(10, 12), [['modular', false], ['lyrics', false]]);
-  await until("(async () => (await window.driveDeck.bootstrap()).settings.viewedFeaturedDecks.length === 2)()");
-  assert.deepEqual(JSON.parse(fs.readFileSync(settingsFile)).viewedFeaturedDecks, ['modular', 'lyrics']);
+  await until("(async () => (await window.driveDeck.bootstrap()).settings.viewedFeaturedDecks.length === 3)()");
+  assert.deepEqual(JSON.parse(fs.readFileSync(settingsFile)).viewedFeaturedDecks, ['gt-atlas', 'modular', 'lyrics']);
 });
 await check('Library selection saves the chosen deck and closes its dialog',async()=>{await js("document.getElementById('deck-library-button').click();document.querySelector('[data-deck-choice=atlas]').click()");await until("document.getElementById('app').dataset.deck==='atlas'&&!document.getElementById('deck-library').open");assert.equal(JSON.parse(fs.readFileSync(settingsFile)).deck,'atlas');});
+await check('G-T-Atlas zooms beyond the old limit without changing other decks',async()=>{
+ const before=(await js('window.driveDeck.bootstrap()')).settings.mapZoom;
+ await js("window.driveDeck.updateSettings({deck:'gt-atlas',gtAtlasZoom:1})");
+ await until("document.getElementById('app').dataset.deck==='gt-atlas'");
+ for(let i=0;i<12;i++){await js("document.getElementById('map-zoom-in').click()");await delay(100);}
+ await until("window.driveDeck.bootstrap().then(s=>s.settings.gtAtlasZoom===8)");
+ assert.equal((await js('window.driveDeck.bootstrap()')).settings.mapZoom,before);
+ await js("window.driveDeck.updateSettings({deck:'atlas'})");
+ await until("document.getElementById('app').dataset.deck==='atlas'");
+});
 let selector='D',model='scintilla',modelName='Civetta Scintilla';timer=setInterval(()=>{const b=companionV2({vehicleId:model,name:modelName,speed:30,rpm:4200});b.fill(0,188,196);b.write(selector,188);sender.send(b,port,'127.0.0.1')},33);
 await check('Live telemetry still drives speed and RPM',async()=>{await until("document.getElementById('ultra-speed').textContent==='67'&&document.getElementById('ultra-rpm').textContent==='4.2'");});
 const roads=[];for(let y=-900;y<=900;y+=200){roads.push([-1000,y,1000,y,8,1]);roads.push([y,-1000,y,1000,8,1]);}sender.send(mapPacket({kind:'roads',mapId:'qa',batch:1,part:0,total:1,roads}),port,'127.0.0.1');sender.send(mapPacket({kind:'pose',mapId:'qa',position:[0,0],heading:5}),port,'127.0.0.1');sender.send(mapPacket({kind:'buildings',mapId:'qa',batch:1,part:0,total:1,buildings:[[20,20,70,20,70,70,20,70,23],[-30,-30,30,-30,30,30,-30,30,100],[-400,50,400,50,400,450,-400,450,50]]}),port,'127.0.0.1');

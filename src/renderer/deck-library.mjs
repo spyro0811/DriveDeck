@@ -1,4 +1,4 @@
-export const featuredDeckIds = ['modular', 'lyrics'];
+export const featuredDeckIds = ['gt-atlas', 'modular', 'lyrics'];
 
 export function sanitizeViewedDecks(value) {
   return Array.isArray(value) ? featuredDeckIds.filter(id => value.includes(id)) : [];

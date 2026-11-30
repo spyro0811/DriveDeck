@@ -13,9 +13,11 @@ Select decks from the top-left menu or Design. **Match Vivace automatically** op
 
 ## Deck library and mini player
 
+**G-T-Atlas** is inspired by the GTA VI minimap, with pink gauges, a 3D road map, a black-and-white position marker, saved light/dark modes, and up to 8× zoom. Its background stays uniformly light or dark without terrain. Navigation routes are blue, turning pink during detected missions and deliveries. Install the updated companion with BeamNG fully closed to enable mission status. Its NEW tag and first placement disappear after you open the deck.
+
 Open the deck library from the dashboard header to browse the available decks. Select a card to apply it. Choose Ultra Lyrics or the Lyrics tab in Ultra Sound to follow the current song. Synced lyrics highlight the active line and show an animation when it matches a supported phrase. These views send the title, artist, album, and duration to [LRCLIB](https://lrclib.net/) to find a match. Tracks with plain lyrics show a scrollable text view.
 
-In the mini player, choose Visualizer for album-colored audio levels or Lyrics to follow one synced line at a time.
+In the mini player, choose Visualizer for album-colored audio levels or Lyrics for phrases fitted to the available width with an album-colored timed highlight. Phrase timing follows line timestamps; timing within each line is estimated.
 
 ## Live map and drive-mode sync
 

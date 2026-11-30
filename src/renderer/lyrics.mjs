@@ -1,3 +1,4 @@
+import { splitLyricPhrases, miniLyricFrame } from './mini-lyrics.mjs';
 import { LyricEffects } from './lyric-effects.mjs';
 import { lyricCue, lyricCues } from './lyric-cues.mjs';
 
@@ -68,6 +69,7 @@ export class LyricsView {
     if (this.singleLine) {
       if (!lines.some(([, text]) => text.trim())) return this.showMessage('Timed lyrics unavailable.');
       this.list.textContent = '';
+      this.phraseLayout = null;
       this.status.hidden = true;
       return;
     }
@@ -155,12 +157,32 @@ export class LyricsView {
     if (next === -1) next = this.lines.length;
     const index = next - 1;
     if (this.singleLine) {
-      if (index !== this.active) {
-        this.active = index;
-        const line = this.lines[index]?.[1].split('\n', 1)[0] || '';
-        this.list.textContent = line;
+      const line = this.lines[index]?.[1] || '';
+      const width = this.root.clientWidth, height = this.root.clientHeight;
+      const layout = `${index}:${width}:${height}`;
+      if (layout !== this.phraseLayout) {
+        this.phraseLayout = layout;
+        const style = getComputedStyle(this.root);
+        this.measureContext ??= document.createElement('canvas').getContext('2d');
+        this.measureContext.font = style.font || `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const spacing = parseFloat(style.letterSpacing) || 0;
+        this.phrases = splitLyricPhrases(line, Math.max(0, width - 3), text =>
+          this.measureContext.measureText(text).width + Math.max(0, Array.from(text).length - 1) * spacing);
+        this.phraseLabel ??= document.createElement('span');
+        this.phraseLabel.className = 'mini-lyric-phrase';
+        if (this.phraseLabel.parentElement !== this.list) this.list.replaceChildren(this.phraseLabel);
         this.root.title = line;
       }
+      const start = this.lines[index]?.[0] ?? position;
+      const end = this.lines[next]?.[0] ?? Math.min(media.duration || start + 4, start + 4);
+      const frame = miniLyricFrame(this.phrases || [], (position - start) / Math.max(.05, end - start));
+      if (this.phraseLabel) {
+        if (this.phraseLabel.textContent !== frame.text) this.phraseLabel.textContent = frame.text;
+        const fill = `${((this.reducedMotion.matches ? 1 : frame.progress) * 100).toFixed(1)}%`;
+        if (this.phraseLabel.style.getPropertyValue('--mini-lyric-progress') !== fill)
+          this.phraseLabel.style.setProperty('--mini-lyric-progress', fill);
+      }
+      this.active = index;
       return;
     }
     const current = this.list.children[index];

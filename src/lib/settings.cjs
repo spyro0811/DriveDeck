@@ -5,12 +5,12 @@ const { sanitizeLayout, sanitizePresets, sanitizeModularAppearance, starterPrese
 
 const THEMES = ['aura', 'etk', 'hirochi', 'ibishu', 'bmw', 'porsche', 'ferrari', 'custom'];
 const WIDGETS = ['media', 'vehicle', 'journey'];
-const DECKS = ['plaid-track','martin', 'm235', 'model-s', 'model-three', 'civetta', 'homosexual', 'iadnuyh', 'ultra', 'atlas', 'pure', 'sound', 'lyrics', 'modular', 'levels', 'vivace'];
+const DECKS = ['plaid-track','martin', 'm235', 'model-s', 'model-three', 'civetta', 'homosexual', 'iadnuyh', 'ultra', 'atlas', 'gt-atlas', 'pure', 'sound', 'lyrics', 'modular', 'levels', 'vivace'];
 const DEFAULTS = Object.freeze({
   notificationsEnabled:false,notificationsScope:'all',notificationPromptSeen:false,notificationPreviews:true, mobilePort:49259, mobileLanding:false, excludeBeamngAudio:true, cameraFps:5,renderDistance:120,trafficView:'full',visualizerMotion:100, bassFlash:false,
   theme: 'aura', autoTheme: true, units: 'mph', layout: 'touring', deck: 'ultra', autoDeck: false,
   animatedArtwork: true, animationOrder: ['canvas','apple'], canvasEnabled: true, appleEnabled: true,
-  miniPlayerView: 'visualizer', songVisualizer: false, audioView: 'artwork', mapZoom: 1, mapAppearance: 'dark', atlasView: '2d', mapTerrain: true, mapHeadingUp: true, demoDriveMode: 'comfort', civettaPage: 'auto',
+  miniPlayerView: 'visualizer', songVisualizer: false, audioView: 'artwork', mapZoom: 1, mapAppearance: 'dark', gtAtlasAppearance: 'light', gtAtlasZoom: 1, atlasView: '2d', mapTerrain: true, mapHeadingUp: true, demoDriveMode: 'comfort', civettaPage: 'auto',
   customName: 'YOUR MARQUE', accent: '#d5f38a', maxRpm: 8000, redline: 6500,
   windowWidth:1560,windowHeight:650,port: 4444, brightness: 100, alwaysOnTop: false, demo: false,
   widgets: ['media', 'vehicle', 'journey'], displayId: null,
@@ -66,6 +66,8 @@ function validateSettings(input = {}, {platform=process.platform} = {}) {
     mapTerrain: input.mapTerrain !== false,
     atlasView: input.atlasView === '3d' ? '3d' : '2d',
     mapAppearance: input.mapAppearance === 'light' ? 'light' : 'dark',
+    gtAtlasAppearance: input.gtAtlasAppearance === 'dark' ? 'dark' : 'light',
+    gtAtlasZoom: typeof input.gtAtlasZoom === 'number' && Number.isFinite(input.gtAtlasZoom) ? Math.max(.4, Math.min(8, input.gtAtlasZoom)) : 1,
     mapHeadingUp: input.mapHeadingUp !== false,
     civettaPage: ['auto','info','gforce','tires'].includes(input.civettaPage) ? input.civettaPage : 'auto',
     demoDriveMode: ['comfort', 'sport', 'arsenic', 'off', 'offroad', 'street', 'track', 'drift', 'topspeed', 'race'].includes(input.demoDriveMode) ? input.demoDriveMode : 'comfort',

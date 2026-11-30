@@ -18,6 +18,7 @@ import { AudioCanvas } from './audio.mjs';
 import { MapCanvas } from './map.mjs';
 import { clamp, gearLabel, durationLabel } from './model.mjs';
 
+import { gtAtlasNavigation } from './gt-atlas.mjs';
 import { LyricsView, lyricPosition } from './lyrics.mjs';
 import { ModularDeck, modularMarkup } from './modular.mjs';
 
@@ -35,6 +36,7 @@ export const DECKS = [
   { id: 'modular', name: 'Ultra Modular', note: 'Arrange live dashboard modules and save your own layouts.' },
   { id: 'lyrics', name: 'Ultra Lyrics', note: 'Follow the song with synced lyrics between the gauges.' },
   { id: 'ultra', name: 'Ultra Glass', note: 'Floating instruments. A map at the heart.' },
+  { id: 'gt-atlas', name: 'G-T-Atlas', note: 'Inspired by the GTA VI minimap. Pink instruments and a 3D map, with blue navigation and pink mission routes.' },
   { id: 'atlas', name: 'Ultra Atlas', note: 'An expansive map with glass instruments.' },
   { id: 'pure', name: 'Ultra Pure', note: 'A light, pared-back digital cockpit.' },
   { id: 'vivace', name: 'Vivace S', note: 'The Cherrier cluster, synced to drive mode.' },
@@ -96,7 +98,7 @@ export class DeckView {
     this.root = root; this.actions = actions; this.planarG = new PlanarG();
     root.innerHTML = `<section class="ultra-deck" id="ultra-deck">
       <div class="ultra-scene"><div class="ultra-scene-light"></div></div>
-      <div class="ultra-heading"><span class="ultra-wordmark">Drive<span>Deck</span><small>ULTRA</small></span><span class="ultra-mode-badge" id="ultra-drive-mode">YOUR DRIVE, BEAUTIFULLY.</span><span class="ultra-scene-status" id="ultra-scene-status">LOCAL COCKPIT</span></div>
+      <div class="ultra-heading"><span class="ultra-wordmark">Drive<span>Deck</span><small>ULTRA</small></span><span class="ultra-mode-badge" id="ultra-drive-mode">YOUR DRIVE, BEAUTIFULLY.</span><span class="ultra-scene-status" id="ultra-scene-status">LOCAL COCKPIT</span><button type="button" id="gt-atlas-theme" class="gt-atlas-theme" aria-label="Dark mode" aria-pressed="false" hidden>Dark mode</button></div>
       <div class="ultra-instruments">
         <section class="ultra-dial speed-dial" aria-label="Speed"><svg viewBox="0 0 340 340"><defs><linearGradient id="ultra-speed-gradient" x2="1" y2="1"><stop stop-color="#7ee1fc"/><stop offset="1" stop-color="#3c8ce8"/></linearGradient></defs><circle cx="170" cy="170" r="148" class="ultra-ring-track"/><circle cx="170" cy="170" r="148" class="ultra-ring-fill speed-ring" id="ultra-speed-ring"/><g class="ultra-marks">${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const a=i*Math.PI/6;return `<path d="M${170+Math.cos(a)*134},${170+Math.sin(a)*134}L${170+Math.cos(a)*137},${170+Math.sin(a)*137}"/>`;}).join('')}</g></svg><div class="ultra-dial-value"><span class="ultra-dial-caption">SPEED</span><strong id="ultra-speed">—</strong><span class="ultra-unit" id="ultra-unit">mph</span><span class="ultra-dial-detail" id="ultra-fuel">—% fuel</span></div></section>
         <section class="sound-center" id="sound-center" hidden>
@@ -152,6 +154,7 @@ export class DeckView {
     this.ids['deck-previous'].onclick = () => actions.playback('previous'); this.ids['deck-play'].onclick = () => actions.playback('toggle'); this.ids['deck-next'].onclick = () => actions.playback('next');
     this.ids['map-zoom-in'].onclick = () => actions.zoom(1.25); this.ids['map-zoom-out'].onclick = () => actions.zoom(.8);
     this.ids['map-dimension'].onclick=()=>actions.atlasView();
+    this.ids['gt-atlas-theme'].onclick=()=>actions.gtAtlasTheme?.();
     this.ids['map-compass'].onclick = () => actions.compass();
     this.deck = null; this.lastMedia = ''; this.slowAt = 0;
   }
@@ -159,6 +162,18 @@ export class DeckView {
   update({ settings, data, map, media, audio, animation, rpm, speed, maxRpm, trip, now }) {
     const deck = resolveDeck(settings,data);
     const modular = deck === 'modular';
+    const gtAtlas = deck === 'gt-atlas';
+    const gtAppearance = settings.gtAtlasAppearance === 'dark' ? 'dark' : 'light';
+    this.ids['gt-atlas-theme'].hidden = !gtAtlas;
+    this.ids['gt-atlas-theme'].setAttribute('aria-pressed', String(gtAppearance === 'dark'));
+    this.ids['gt-atlas-theme'].setAttribute('aria-label', 'Switch to ' + (gtAppearance === 'dark' ? 'light' : 'dark') + ' mode');
+    this.text('gt-atlas-theme', gtAppearance === 'dark' ? 'Light mode' : 'Dark mode');
+    const navigation = gtAtlasNavigation(map);
+    this.root.style.setProperty('--gt-route', navigation.color);
+    this.root.dataset.navigation = navigation.active ? navigation.mission ? 'mission' : 'route' : 'none';
+    const wordmark = this.ids['ultra-deck'].querySelector('.ultra-wordmark small');
+    const edition = gtAtlas ? 'G-T-ATLAS' : 'ULTRA';
+    if (wordmark.textContent !== edition) wordmark.textContent = edition;
     this.modular.setVisible(modular);
     const showLyrics = deck === 'lyrics' || (deck === 'sound' && settings.audioView === 'lyrics');
     for(const view of [this.audio,this.levels,this.barLevels,this.lyricsLevels,this.songLevels,this.martin.levels])view.motionAmount=settings.visualizerMotion??100;
@@ -166,9 +181,9 @@ export class DeckView {
     for(const player of this.motionPlayers)player.update(animation,media,!modular&&deck!=='classic'&&!settings.demo&&settings.animatedArtwork&&!(showLyrics&&player===this.motionPlayers[0]));
     if (deck==='classic') { this.miniLyrics.update(media, false, settings.demo); this.root.hidden=true; this.renderMedia(media,settings.demo); return; }
     this.root.hidden=false;
-    this.root.dataset.atlasView=settings.atlasView||'2d';
+    this.root.dataset.atlasView=gtAtlas?'3d':settings.atlasView||'2d';
     this.ids['map-dimension'].hidden=deck!=='atlas';this.ids['map-dimension'].setAttribute('aria-pressed',String(settings.atlasView==='3d'));this.text('map-dimension',settings.atlasView==='3d'?'2D':'3D');
-    this.root.dataset.mapAppearance=settings.mapAppearance === 'light' ? 'light' : 'dark';
+    this.root.dataset.mapAppearance=gtAtlas?gtAppearance:settings.mapAppearance === 'light' ? 'light' : 'dark';
     if (deck!==this.deck) {
       this.deck=deck; this.root.dataset.deck=deck;
       if(this.deckBefore==='robobeat'&&deck!=='robobeat')this.unlockSound.stop();this.deckBefore=deck;this.ids['robobeat-deck'].hidden=deck!=='robobeat';this.ids['martin-deck'].hidden=deck!=='martin';this.ids['arch-deck'].hidden=deck!=='arch';this.ids['m235-deck'].hidden=deck!=='m235';
@@ -233,7 +248,7 @@ export class DeckView {
       this.ids['sound-status'].hidden=showLyrics;
       this.text('sound-status',settings.demo?'DEMO · SIMULATED MEDIA':!visual&&!settings.songVisualizer?coverCaption:audio?.error?'AUDIO UNAVAILABLE · SWITCH TO ART AND BACK TO RETRY':audio?.starting?'CONNECTING TO AUDIO OUTPUT':fresh?audio.bands?.some(v=>v>.025)?settings.excludeBeamngAudio===false?'SYSTEM AUDIO · LIVE':'MUSIC AUDIO · LIVE':'WAITING FOR MUSIC':'CONNECTING TO AUDIO OUTPUT');
     }
-    if (!mediaDeck && !['martin','robobeat','arch','m235','model-s','model-three','civetta','homosexual','iadnuyh','vivace'].includes(deck)) this.map.draw(map,{...settings,atlasView:deck==='atlas'?settings.atlasView:'2d'},now);
+    if (!mediaDeck && !['martin','robobeat','arch','m235','model-s','model-three','civetta','homosexual','iadnuyh','vivace'].includes(deck)) this.map.draw(map,{...settings,...(gtAtlas?{mapStyle:'gt-atlas',mapTerrain:false,mapZoom:settings.gtAtlasZoom??1,mapAppearance:gtAppearance,atlasView:'3d',mapHeadingUp:true}:{atlasView:deck==='atlas'?settings.atlasView:'2d'})},now);
     if(!mediaDeck)this.applyGaugePalette(deck);
     if(now-this.slowAt<90)return; this.slowAt=now;
     this.text('ultra-unit',settings.units==='kmh'?'km/h':'mph');
@@ -241,14 +256,14 @@ export class DeckView {
     this.text('ultra-gear',connected?(data.selectedGear||gearLabel(data.gear)):'—');
     this.text('ultra-temp',connected&&Number.isFinite(data.engineTemp)?`${Math.round(data.engineTemp)}°C`:'—°C');
     this.text('ultra-drive-mode',settings.demo?'DEMO DRIVE':mode.available?mode.label:connected?'CONNECTED TO BEAMNG':'YOUR DRIVE, BEAUTIFULLY.');
-    this.text('ultra-scene-status',settings.demo?'SIMULATED DATA':connected?'LIVE VEHICLE DATA':'WAITING FOR BEAMNG');
+    this.text('ultra-scene-status',gtAtlas?'INSPIRED BY THE GTA VI MINIMAP':settings.demo?'SIMULATED DATA':connected?'LIVE VEHICLE DATA':'WAITING FOR BEAMNG');
     this.text('ultra-vehicle',connected?(data.vehicleName||'BeamNG.drive'):'BeamNG.drive');
     this.text('ultra-system',!connected?'Ready for your next drive':data.lights?.handbrake?'Parking brake applied':data.fuel<.1?'Low fuel':'Enjoy the drive.');
     this.text('ultra-trip',`${(trip.meters/(settings.units==='kmh'?1000:1609.344)).toFixed(1)} ${settings.units==='kmh'?'km':'mi'}`); this.text('ultra-time',`${durationLabel(trip.seconds)} this drive`);
     const ready=!!map?.roads?.length&&!!map?.position;
     this.ids['map-empty'].hidden=ready;
     this.text('deck-map-title',ready?(settings.demo?'A little room to explore.':titleCase(map.levelName||map.mapId)):'Your world, in view.');
-    this.text('deck-map-subtitle',settings.demo?'Demo map · sample roads':ready?map.connected?(map.route?.length>1?'Following your in-game route':'Live roads · vehicle position'):'Map signal lost':'Connect the map companion');
+    this.text('deck-map-subtitle',gtAtlas?(settings.demo?'DEMO · ':'')+navigation.label:settings.demo?'Demo map · sample roads':ready?map.connected?(map.route?.length>1?'Following your in-game route':'Live roads · vehicle position'):'Map signal lost':'Connect the map companion');
     this.text('map-source',settings.demo?'DEMO MAP · NOT GAME ROADS':ready?map.connected?map.buildings?.length?'BEAMNG ROADS · BUILDING OUTLINES':'BEAMNG ROAD NETWORK':'LAST MAP · DISCONNECTED':'BEAMNG ROAD NETWORK');
     this.ids['map-live-dot'].classList.toggle('live',!!map?.connected);
     this.text('map-compass',settings.mapHeadingUp?'↑':'N');
@@ -288,8 +303,8 @@ export class DeckView {
     chooser.hidden = lyricsDeck;
     chooser.value = mode;
     const showLine = !lyricsDeck && mode === 'lyrics';
-    this.miniLyrics.update(media, showLine, settings.demo);
     player.dataset.view = showLine ? 'lyrics' : 'visualizer';
+    this.miniLyrics.update(media, showLine, settings.demo);
     const showBars = !useBottom && !martinArtwork && !showLine;
     this.ids['deck-levels'].hidden = !showBars;
     if (showBars) this.barLevels.draw(audio, now, settings.demo, media.playing);

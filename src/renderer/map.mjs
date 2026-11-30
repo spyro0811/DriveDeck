@@ -1,6 +1,7 @@
 import { urbanTerrain } from './urban-terrain.mjs';
 import { cleanBuildings } from './map-quality.mjs';
 import { terrainTexture } from './terrain.mjs';
+import { gtAtlasNavigation } from './gt-atlas.mjs';
 import { drawPerspective } from './map-perspective.mjs';
 // Original rendering of BeamNG's exported navigation graph. No remote map tiles.
 export class MapCanvas {
@@ -15,10 +16,19 @@ export class MapCanvas {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const dark = settings.mapAppearance !== 'light';
     const palette = dark ? {land:'#000000',building:'#30343b',buildingEdge:'#454c55',casing:'#101b16',majorEdge:'#756747',roads:['#99845c','#68736b','#56665c','#394b40'],routeEdge:'#152a3c'} : {land:'#edf0f2',building:'#e6e2d9',buildingEdge:'#ccc8bb',casing:'#bbcbb2',majorEdge:'#d3bb82',roads:['#f7d68d','#fffef7','#ffffff','#eff2e7'],routeEdge:'#ffffff'};
+    if (settings.mapStyle === 'gt-atlas') Object.assign(palette, dark ? {
+      land:'#191c27',building:'#303242',buildingEdge:'#454558',casing:'#252936',
+      majorEdge:'#62596c',roads:['#716675','#565b6b','#666a79','#383f4c'],
+      routeEdge:'#efe3f455',route:gtAtlasNavigation(map).color,routeHighlight:gtAtlasNavigation(map).color,
+    } : {
+      land:'#e4e5e8',building:'#b0b2ba',buildingEdge:'#959ca6',casing:'#a2a7aa',
+      majorEdge:'#c1b999',roads:['#d1c8ac','#d1d1cc','#d6d6d3','#c0c8c1'],
+      routeEdge:'#fff9',route:gtAtlasNavigation(map).color,routeHighlight:gtAtlasNavigation(map).color,
+    });
     ctx.fillStyle = palette.land; ctx.fillRect(0, 0, w, h);
     if (!map?.position || !map.roads?.length) return;
     const buildings=cleanBuildings(map.buildings,map.roads);
-    map={...map,buildings,terrain:urbanTerrain(map.terrain,buildings)};
+    map={...map,buildings,terrain:settings.mapStyle==='gt-atlas'?null:urbanTerrain(map.terrain,buildings)};
     const detailScale = settings.compactMap ? Math.min(1, Math.min(w, h) / 140) : 1;
     const perspective=settings.atlasView==='3d';
     if(perspective){drawPerspective(ctx,map,settings,w,h,palette)}else{
@@ -58,9 +68,10 @@ export class MapCanvas {
     ctx.save(); ctx.translate(w / 2, h * (perspective?.68:.59));
     ctx.scale(detailScale, detailScale);
     ctx.globalAlpha = map.connected ? 1 : .4;
-    ctx.fillStyle='#1683ff20';ctx.beginPath();ctx.arc(0,0,33,0,Math.PI*2);ctx.fill();
+    const gtMarker = settings.mapStyle === 'gt-atlas';
+    ctx.fillStyle=gtMarker?'#00000018':'#1683ff20';ctx.beginPath();ctx.arc(0,0,33,0,Math.PI*2);ctx.fill();
     ctx.shadowColor = '#234e6d55'; ctx.shadowBlur = 9;ctx.shadowOffsetY=2;
-    ctx.fillStyle = '#1677ef'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.fillStyle = gtMarker ? '#16161b' : '#1677ef'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
     ctx.beginPath();ctx.arc(0,0,22,0,Math.PI*2);ctx.fill();ctx.stroke();
     ctx.shadowBlur=0;ctx.shadowOffsetY=0;
     if (!settings.mapHeadingUp) ctx.rotate((map.heading || 0) * Math.PI / 180);

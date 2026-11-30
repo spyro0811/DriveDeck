@@ -399,7 +399,10 @@ local function onUpdate(dtReal, dtSim, dtRaw)
         if pos then points[#points + 1] = {pos.x, pos.y} end
       end
     end
-    send({kind = 'route', mapId = mapId, points = points})
+    local ok, missionActive = pcall(function()
+      return require('ge/extensions/drivedeck/route_activity').isActive()
+    end)
+    send({kind = 'route', mapId = mapId, points = points, missionActive = ok and missionActive == true})
   end
 end
 

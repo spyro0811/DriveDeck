@@ -285,10 +285,10 @@ app.whenReady().then(async () => {
         const chooser = ids['mini-player-view'];
         const line = ids['mini-lyric'];
         if (chooser.hidden || !chooser.clientWidth || line.hidden || !line.clientWidth
-          || line.querySelector('.lyric-lines').textContent !== 'The city lights are waking') return 'missing mini player lyrics on ' + id;
+          || line.title !== 'The city lights are waking' || !'The city lights are waking'.includes(line.querySelector('.lyric-lines').textContent)) return 'missing mini player lyrics on ' + id;
         state.media.position = 5;
         render();
-        if (line.textContent !== 'The night rolls past the glass' || line.querySelector('.lyric-lines').childElementCount) return 'wrong line on ' + id;
+        if (line.title !== 'The night rolls past the glass' || !'The night rolls past the glass'.includes(line.querySelector('.lyric-lines').textContent) || !line.querySelector('.mini-lyric-phrase')) return 'wrong line on ' + id;
       }
       settings.deck = 'ultra';
       settings.miniPlayerView = 'visualizer';
@@ -298,6 +298,38 @@ app.whenReady().then(async () => {
     } finally { stage.remove(); }
   })()`);
   assert.equal(lyricViews, 'ok');
+  const surroundingsVehicle = await js(`(async () => {
+    const { mountModule } = await import('./modular-tiles.mjs');
+    const root = document.createElement('div');
+    root.style.cssText = 'position:fixed;inset:0;width:500px;height:300px';
+    document.body.append(root);
+    const tile = mountModule(root, {type:'traffic'}, null, {}, 'car-qa-');
+    const state = {settings:{}, data:{connected:true}, map:{}, now:1000};
+    const asset = root.querySelector('[id$="rear-asset"]');
+    const fallback = root.querySelector('[id$="rear-fallback"]');
+    const image = asset.querySelector('image');
+    try {
+      for (const [id, name, expected] of [
+        ['vivace','Cherrier Vivace','Vivace'],
+        ['vivace','Cherrier Ardente','Ardente'],
+        ['hopper','Ibishu Hopper','Hopper'],
+        ['unknown-mod','Custom vehicle',null],
+        ['scintilla','Civetta Scintilla','Civetta'],
+      ]) {
+        state.data = {connected:true, vehicleId:id, vehicleName:name};
+        state.now += 100;
+        tile.update(state);
+        if (expected) {
+          if (asset.hasAttribute('hidden') || getComputedStyle(asset).display === 'none'
+              || !fallback.hasAttribute('hidden') || !image.getAttribute('href').endsWith('/' + expected + '.png')) return id;
+        } else if (!asset.hasAttribute('hidden') || fallback.hasAttribute('hidden')) return 'fallback';
+      }
+      state.data.connected = false;
+      tile.update(state);
+      return root.querySelector('.um-traffic-car').hidden ? 'ok' : 'disconnect';
+    } finally { tile.hide(); root.remove(); }
+  })()`);
+  assert.equal(surroundingsVehicle, 'ok');
   const unique = await js("new Set(Array.from(document.querySelectorAll('.um-tile [id]'), node => node.id)).size === document.querySelectorAll('.um-tile [id]').length");
   assert.equal(unique, true);
   assert.deepEqual(errors, []);

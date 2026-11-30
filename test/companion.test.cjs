@@ -273,3 +273,26 @@ test('Highway edges retain the paved shoulder and collision-confirmed bridge bar
 test('East Coast footway discovery reaches a raised distant mesh without terrain ray hits',()=>{const mixed=fs.readFileSync('beamng/drivedeck/lua/ge/extensions/drivedeck/mixed_surface.lua','utf8'),pavement=fs.readFileSync('beamng/drivedeck/lua/ge/extensions/drivedeck/pavement.lua','utf8');runLua(`math.atan2=math.atan;getMissionFilename=function()return'east_coast_usa'end;vec3=function(x,y,z)return{x=x,y=y,z=z}end;readFile=function()return [[<mesh><source id="near-positions"><float_array>5 -10 3 7 -10 3 7 16 3 5 16 3</float_array></source><triangles material="town_sidewalk"><input semantic="VERTEX" offset="0"/><p>0 1 2 0 2 3</p></triangles></mesh><mesh><source id="far-positions"><float_array>5 16 3 7 16 3 7 130 3 5 130 3</float_array></source><triangles material="town_sidewalk"><input semantic="VERTEX" offset="0"/><p>0 1 2 0 2 3</p></triangles></mesh>]]end;local o={shapeName='east_coast_usa/townbase.dae',getScale=function()return 1 end,getID=function()return 42 end,getTransform=function()return{getColumn=function(self,i)return({[0]={x=1,y=0,z=0},[1]={x=0,y=1,z=0},[2]={x=0,y=0,z=1},[3]={x=0,y=0,z=0}})[i]end}end};scenetree={findClassObjects=function()return{'town'}end,findObject=function()return o end};local m=(function()${mixed}end)();package.loaded['ge/extensions/drivedeck/mixed_surface']=m;local rays=0;Engine={castRay=function()rays=rays+1;return nil end};core_terrain={getTerrainHeight=function()return 0 end};local p=(function()${pavement}end)();for i=1,1100 do local before=rays;p.step({x=0,y=0,z=3},{x=0,y=1},120);assert(rays-before<=4)end;assert(m.heightAt({x=6,y=110,z=3})==3);assert(m.heightAt({x=0,y=110,z=3})==nil);local far=0;for _,o in ipairs(p.sample({x=0,y=0,z=3},0,1))do far=math.max(far,o.y)end;assert(far>115)`);});
 
 test('Utah road signs classify exact chevrons, speed limits and warnings without mistaking bus stops for STOP',()=>{const source=fs.readFileSync('beamng/drivedeck/lua/ge/extensions/drivedeck/signs.lua','utf8');runLua(`local m=(function()${source}end)();assert(m.classify('/levels/Utah/art/shapes/ut_roadsigns/ut_chevron_left.DAE')=='chevron-left');assert(m.classify('ut_chevron_right.DAE ut_chevron_right')=='chevron-right');local k,s=m.classify('ut_70_speed_limit.DAE');assert(k=='speed' and s==70);assert(m.classify('ut_yield.DAE')=='yield');assert(m.classify('ut_curve_left.DAE')=='turn-left');assert(m.classify('ut_STOP.DAE')=='stop');assert(m.classify('ut_busstop_old_sign.dae')==nil)`);});
+
+test('Mission route activity detects missions, deliveries and running scenarios without modifying them',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/route_activity.lua'),'utf8');
+ runLua(`local module=(function() ${source} end)();assert(not module.isActive());extensions={};assert(not module.isActive());
+ extensions.gameplay_missions_missionManager={getForegroundMissionId=function()return 'bus-route' end};assert(module.isActive());extensions={};
+ extensions.career_modules_delivery_general={isDeliveryModeActive=function()return true end};assert(module.isActive());extensions={};
+ extensions.gameplay_freeformDelivery_freeformDelivery={isActive=function()return true end};assert(module.isActive());extensions={};
+ extensions.scenario_scenarios={getScenario=function()return {state='running'}end};assert(module.isActive());
+ extensions.scenario_scenarios.getScenario=function()return {state='finished'}end;assert(not module.isActive());
+ extensions.scenario_scenarios.getScenario=function()error('unloading')end;assert(not module.isActive())`);
+});
+
+test('Mission status never triggers BeamNG extension auto-loading or module metatables',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/route_activity.lua'),'utf8');
+ runLua(`local loads=0;extensions=setmetatable({}, {__index=function(_,name)loads=loads+1;error('Unwanted extension load: '..name)end});
+ local module=(function() ${source} end)();for i=1,1200 do assert(not module.isActive())end;assert(loads==0);
+ rawset(_G,'gameplay_missions_missionManager',{getForegroundMissionId=function()return'utah/busRoute/test'end});assert(module.isActive());rawset(_G,'gameplay_missions_missionManager',nil);
+ assert(not module.isActive() and loads==0);
+ rawset(_G,'career_modules_delivery_general',{isDeliveryModeActive=function()return true end});assert(module.isActive());rawset(_G,'career_modules_delivery_general',nil);
+ rawset(_G,'gameplay_freeformDelivery_freeformDelivery',{isActive=function()return true end});assert(module.isActive());rawset(_G,'gameplay_freeformDelivery_freeformDelivery',nil);
+ rawset(_G,'scenario_scenarios',{getScenario=function()return{state='running'}end});assert(module.isActive());rawset(_G,'scenario_scenarios',nil);
+ rawset(_G,'career_modules_delivery_general',setmetatable({}, {__index=function()loads=loads+1;error('Unwanted getter load')end}));assert(not module.isActive() and loads==0)`);
+});

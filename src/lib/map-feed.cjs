@@ -12,7 +12,7 @@ function decodeMapPacket(packet) {
   if (value.kind === 'pose' && pair(value.position) && finite(value.heading)) {
     return { ...base, position: value.position, heading: value.heading };
   }
-  if (value.kind === 'route' && Array.isArray(value.points) && value.points.length <= 1000 && value.points.every(pair)) return { ...base, route: value.points };
+  if (value.kind === 'route' && Array.isArray(value.points) && value.points.length <= 1000 && value.points.every(pair)) return { ...base, route: value.points, missionActive: value.missionActive === true };
   if(value.kind==='terrain'){
     if(!Number.isInteger(value.width)||!Number.isInteger(value.height)||value.width<1||value.height<1||value.width>128||value.height>128||!pair(value.origin)||!Number.isFinite(value.step)||value.step<20||value.step>500)return null;
     const count=value.width*value.height,total=Math.ceil(count/768);
@@ -33,7 +33,7 @@ function decodeMapPacket(packet) {
 
 class MapFeed extends EventEmitter {
   constructor() { super(); this.clear(); }
-  clear() { this.state = { mapId: '', levelName: '', roads: [], buildings:[], terrain:null, route: [], position: null, heading: 0, connected: false }; this.poseAt = 0; this.assembly = null; this.completedBatch = null;this.buildingAssembly=null;this.completedBuildingBatch=null;this.terrainAssembly=null;this.completedTerrainBatch=null; }
+  clear() { this.state = { mapId: '', levelName: '', roads: [], buildings:[], terrain:null, route: [], missionActive:false, position: null, heading: 0, connected: false }; this.poseAt = 0; this.assembly = null; this.completedBatch = null;this.buildingAssembly=null;this.completedBuildingBatch=null;this.terrainAssembly=null;this.completedTerrainBatch=null; }
   accept(packet, now = Date.now()) {
     const value = decodeMapPacket(packet); if (!value) return false;
     if (value.mapId !== this.state.mapId) {
@@ -46,7 +46,7 @@ class MapFeed extends EventEmitter {
       Object.assign(this.state, { position: value.position, heading: value.heading, connected: true });
       this.emit('update', { mapId: this.state.mapId, levelName: this.state.levelName, position: value.position, heading: value.heading, connected: true });
     } else if (value.kind === 'route') {
-      this.state.route = value.route; this.emit('update', { mapId: this.state.mapId, route: value.route });
+      this.state.route = value.route; this.state.missionActive = value.missionActive; this.emit('update', { mapId: this.state.mapId, route: value.route, missionActive:value.missionActive });
     } else if(value.kind==='terrain'){
       if(value.batch===this.completedTerrainBatch)return true;
       const key=JSON.stringify([value.origin,value.width,value.height,value.step,value.total]);
