@@ -14,9 +14,9 @@ function decodeMapPacket(packet) {
   }
   if (value.kind === 'route' && Array.isArray(value.points) && value.points.length <= 1000 && value.points.every(pair)) return { ...base, route: value.points, missionActive: value.missionActive === true };
   if(value.kind==='terrain'){
-    if(!Number.isInteger(value.width)||!Number.isInteger(value.height)||value.width<1||value.height<1||value.width>128||value.height>128||!pair(value.origin)||!Number.isFinite(value.step)||value.step<20||value.step>500)return null;
+    if(!Number.isInteger(value.width)||!Number.isInteger(value.height)||value.width<1||value.height<1||value.width>256||value.height>256||!pair(value.origin)||!Number.isFinite(value.step)||value.step<20||value.step>500)return null;
     const count=value.width*value.height,total=Math.ceil(count/768);
-    if(!Number.isInteger(value.batch)||!Number.isInteger(value.part)||value.part<0||value.part>=total||value.total!==total||!Array.isArray(value.cells)||value.cells.length!==Math.min(768,count-value.part*768)||!value.cells.every(n=>Number.isInteger(n)&&n>=0&&n<=3))return null;
+    if(!Number.isInteger(value.batch)||!Number.isInteger(value.part)||value.part<0||value.part>=total||value.total!==total||!Array.isArray(value.cells)||value.cells.length!==Math.min(768,count-value.part*768)||!value.cells.every(n=>Number.isInteger(n)&&n>=0&&n<=4))return null;
     return {...base,batch:value.batch,part:value.part,total,origin:value.origin,width:value.width,height:value.height,step:value.step,cells:value.cells};
   }
   if(value.kind==='buildings'){
@@ -52,7 +52,7 @@ class MapFeed extends EventEmitter {
       const key=JSON.stringify([value.origin,value.width,value.height,value.step,value.total]);
       if(!this.terrainAssembly||this.terrainAssembly.batch!==value.batch||now-this.terrainAssembly.started>30000)this.terrainAssembly={batch:value.batch,key,started:now,parts:new Map()};
       const a=this.terrainAssembly;if(a.key!==key)return false;a.parts.set(value.part,value.cells);
-      if(a.parts.size===value.total){const cells=[];for(let i=0;i<value.total;i++)cells.push(...a.parts.get(i));const terrain={origin:value.origin,width:value.width,height:value.height,step:value.step,cells};this.state.terrain=terrain;this.completedTerrainBatch=value.batch;this.terrainAssembly=null;this.emit('update',{mapId:this.state.mapId,terrain});}
+      if(a.parts.size===value.total){const cells=[];for(let i=0;i<value.total;i++)cells.push(...a.parts.get(i));const terrain={origin:value.origin,width:value.width,height:value.height,step:value.step,cells};this.completedTerrainBatch=value.batch;this.terrainAssembly=null;const last=this.state.terrain;if(!last||last.step!==terrain.step||last.width!==terrain.width||last.origin[0]!==terrain.origin[0]||last.origin[1]!==terrain.origin[1]||last.cells.some((n,i)=>n!==cells[i])){this.state.terrain=terrain;this.emit('update',{mapId:this.state.mapId,terrain});}}
     } else if(value.kind==='buildings'){
       if(value.batch===this.completedBuildingBatch)return true;
       if(!this.buildingAssembly||this.buildingAssembly.batch!==value.batch||now-this.buildingAssembly.started>30000)this.buildingAssembly={batch:value.batch,total:value.total,started:now,parts:new Map()};

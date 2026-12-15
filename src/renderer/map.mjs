@@ -46,7 +46,7 @@ export class MapCanvas {
     ctx.scale(scale, -scale); ctx.translate(-map.position[0], -map.position[1]);
     ctx.globalAlpha = map.connected ? 1 : .32;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    if(settings.mapTerrain!==false&&map.terrain){if(this.terrain!==map.terrain||this.terrainAppearance!==settings.mapAppearance){this.terrain=map.terrain;this.terrainAppearance=settings.mapAppearance;this.terrainImage=terrainTexture(map.terrain,settings)}const t=map.terrain;ctx.save();ctx.translate(t.origin[0],t.origin[1]+t.height*t.step);ctx.scale(1,-1);ctx.imageSmoothingEnabled=true;ctx.drawImage(this.terrainImage,0,0,t.width*t.step,t.height*t.step);ctx.restore();}
+    if(settings.mapTerrain!==false&&map.terrain){const t=map.terrain;ctx.save();ctx.translate(t.origin[0],t.origin[1]+t.height*t.step);ctx.scale(1,-1);ctx.imageSmoothingEnabled=true;ctx.drawImage(terrainTexture(t,settings),0,0,t.width*t.step,t.height*t.step);ctx.restore();}
     if(this.buildingPath){ctx.fillStyle=palette.building;ctx.strokeStyle=palette.buildingEdge;ctx.lineWidth=.8/scale;ctx.fill(this.buildingPath);ctx.stroke(this.buildingPath);}
     const widths = [11, 8, 5.5, 2.5];
     for (let i = 3; i >= 0; i--) {

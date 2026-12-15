@@ -36,3 +36,19 @@ test('Companion sends bounded chunks across frames with one capture pose per com
  for i=1,4 do local before=#sent;sendSurroundings(player,{x=i,y=20,z=0},{x=0,y=1});assert(#sent-before<=2,'Barrier update flooded one game frame')end;assert(#sent==8);for i,p in ipairs(sent)do assert(p.total==8 and p.part==i-1 and p.origin.x==1 and p.origin.y==20);assert(#p.barrierFaces<=256);assert(p.batch==sent[1].batch)end`;
  const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);const result=lauxlib.luaL_dostring(L,to_luastring(code)),message=result===lua.LUA_OK?'':lua.lua_tojsstring(L,-1);lua.lua_close(L);assert.equal(result,lua.LUA_OK,message);
 });
+test('Barrier scan ignores far-away barriers instead of processing every barrier on the map',()=>{
+ // Profiled in-game: transforming every barrier ever seen froze BeamNG for ~200 ms several times a second in big areas.
+ const {lua,lauxlib,lualib,to_luastring}=require('fengari'),source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/barrier_mesh.lua'),'utf8');
+ const dae='<geometry id="barrier"><mesh><source id="barrier-positions"><float_array>-1 -1 0 1 -1 0 1 1 0 -1 1 0</float_array></source><triangles count="2" material="concrete_barrier"><input semantic="VERTEX" offset="0"/><p>0 1 2 0 2 3</p></triangles></mesh></geometry>';
+ const code=`getMissionFilename=function()return 'test'end;readFile=function()return[==[${dae}]==]end;local transformed={}
+  local function barrier(name,x,y)return {shapeName='/levels/x/art/concrete_barrier.dae',getScale=function()return 1 end,
+   getWorldBox=function()return{minExtents={x=x-1,y=y-1,z=-1},maxExtents={x=x+1,y=y+1,z=1}}end,
+   getTransform=function()transformed[name]=true;return{getColumn=function(self,i)return({[0]={x=1,y=0,z=0},[1]={x=0,y=1,z=0},[2]={x=0,y=0,z=1},[3]={x=x,y=y,z=0}})[i]end}end}end
+  local objects={near=barrier('near',0,20),edge=barrier('edge',0,300),far=barrier('far',3000,0)}
+  scenetree={findClassObjects=function()return{'near','edge','far'}end,findObject=function(n)return objects[n]end}
+  local m=(function()${source}end)();local faces,ready;for i=1,30 do faces,ready=m.sample({x=0,y=0,z=0},0,1,120);if ready and i>3 then break end end
+  assert(ready and #faces>0,'the nearby barrier is still drawn');assert(transformed.near,'nearby barrier processed')
+  assert(not transformed.edge,'a barrier past the view window is skipped before any triangle is transformed')
+  assert(not transformed.far,'a barrier 3 km away is not processed')`;
+ const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);const r=lauxlib.luaL_dostring(L,to_luastring(code)),message=r===lua.LUA_OK?'':lua.lua_tojsstring(L,-1);lua.lua_close(L);assert.equal(r,lua.LUA_OK,message);
+});

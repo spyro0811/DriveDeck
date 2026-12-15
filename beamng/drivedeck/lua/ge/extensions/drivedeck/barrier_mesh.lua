@@ -38,10 +38,24 @@ local function queue(shape)if not cache[shape]and not jobs[shape]then jobs[shape
 local function clip(poly,axis,bound,greater)
  local out={};for i,a in ipairs(poly)do local b=poly[i%#poly+1];local da=(a[axis]-bound)*(greater and 1 or -1);local db=(b[axis]-bound)*(greater and 1 or -1);if da>=0 then out[#out+1]=a end;if (da>=0)~=(db>=0)then local t=da/(da-db);out[#out+1]={a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t}end end;return out
 end
+-- Horizontal distance from the car to an object's world box (nil when the object has no box).
+-- Long guardrail meshes have their origin far from their nearest part, so use the box, not the position.
+local function boxDistance(o,position)
+ local ok,box=pcall(function()return o:getWorldBox()end);if not ok or not box or not box.minExtents then return nil end
+ local mn,mx=box.minExtents,box.maxExtents
+ if mn.z>position.z+25 or mx.z<position.z-25 then return math.huge end
+ local cx=math.max(mn.x,math.min(position.x,mx.x));local cy=math.max(mn.y,math.min(position.y,mx.y))
+ return math.sqrt((cx-position.x)^2+(cy-position.y)^2)
+end
+-- Barriers are remembered only this close; the scan cycles every static object quickly enough to find them before they are in view.
+local KEEP_DISTANCE=500
 M.sample=function(position,fx,fy,range,build)
  range=math.max(30,math.min(120,range or 120))
  local id=getMissionFilename();if id~=mission then mission=id;names=scenetree.findClassObjects('TSStatic')or{};index=1;instances={};forestInstances={};tick=0;jobs={} end
- for n=1,math.min(96,#names)do local name=names[index];index=index%#names+1;pcall(function()local o=scenetree.findObject(name);local shape=tostring(o.shapeName or'');if barrierName(shape)then instances[name]={object=o,shape=shape};queue(shape)end end)end
+ for n=1,math.min(96,#names)do local name=names[index];index=index%#names+1;pcall(function()local o=scenetree.findObject(name);local shape=tostring(o.shapeName or'');if barrierName(shape)then
+  local d=boxDistance(o,position);if d and d>KEEP_DISTANCE then instances[name]=nil;return end
+  instances[name]={object=o,shape=shape};queue(shape)
+ end end)end
  tick=tick+1;if tick%15==1 then pcall(function()
   local forest=core_forest and core_forest.getForestObject();if not forest then return end;local b=Box3F();b.minExtents=Point3F(position.x-140,position.y-140,position.z-30);b.maxExtents=Point3F(position.x+140,position.y+140,position.z+30);local nextItems={}
   for _,o in ipairs(forest:getData():getItemsBox(b)or{})do local shape=tostring(o:getData().shapeFile or'');if barrierName(shape)then nextItems[#nextItems+1]={object=o,shape=shape};queue(shape)end end;forestInstances=nextItems
@@ -50,8 +64,13 @@ M.sample=function(position,fx,fy,range,build)
  if build==false then return{},false end
  local out,seen={},{};local all={};local keys={};for name in pairs(instances)do keys[#keys+1]=name end;table.sort(keys);for _,name in ipairs(keys)do all[#all+1]=instances[name]end;for _,entry in ipairs(forestInstances)do all[#all+1]=entry end
  local overflow=false
+ -- The farthest any kept triangle can be: the corner of the clip window below (60 m either side, range+5 ahead).
+ local reach=math.sqrt(60*60+(range+5)^2)
  for _,entry in ipairs(all)do pcall(function()
-  local o=entry.object;local tm,scale=o:getTransform(),o:getScale();if type(scale)=='number'then scale={x=scale,y=scale,z=scale}end;local a,b,z,p=tm:getColumn(0),tm:getColumn(1),tm:getColumn(2),tm:getColumn(3);local group={}
+  local o=entry.object
+  -- Skip whole objects that cannot reach the clip window, before transforming any triangle.
+  local d=boxDistance(o,position);if d and d>reach then return end
+  local tm,scale=o:getTransform(),o:getScale();if type(scale)=='number'then scale={x=scale,y=scale,z=scale}end;local a,b,z,p=tm:getColumn(0),tm:getColumn(1),tm:getColumn(2),tm:getColumn(3);local group={}
   for _,t in ipairs(cache[entry.shape]or{})do
    local tri,nearHeight={},false
    for _,v in ipairs(t)do local wx=p.x+a.x*v[1]*scale.x+b.x*v[2]*scale.y+z.x*v[3]*scale.z;local wy=p.y+a.y*v[1]*scale.x+b.y*v[2]*scale.y+z.y*v[3]*scale.z;local wz=p.z+a.z*v[1]*scale.x+b.z*v[2]*scale.y+z.z*v[3]*scale.z;local dx,dy=wx-position.x,wy-position.y;tri[#tri+1]={dx*fy-dy*fx,dx*fx+dy*fy};if math.abs(wz-position.z)<25 then nearHeight=true end end

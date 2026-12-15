@@ -1,29 +1,42 @@
 // Colors describe sampled terrain surfaces, never inferred administrative zones.
-const DARK=['#171a1e','#173522','#51351f','#292d32'],LIGHT=['#edf0f2','#b9d4a2','#c79b70','#b6bbc2'];
+const DARK=['#171a1e','#173522','#51351f','#292d32','#a9b8c6'],LIGHT=['#edf0f2','#b9d4a2','#c79b70','#b6bbc2','#d9e9f5']; // unknown, grass, soil, paved, snow
 export function terrainColors(settings){return settings.mapAppearance==='light'?LIGHT:DARK}
-export function terrainTexture(terrain,settings){
- const canvas=document.createElement('canvas');canvas.width=terrain.width;canvas.height=terrain.height;
- const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(terrain.width,terrain.height),colors=terrainColors(settings).map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
- // Canvas row zero is the top; world row zero is the south side.
- for(let y=0;y<terrain.height;y++)for(let x=0;x<terrain.width;x++){const color=colors[terrain.cells[y*terrain.width+x]||0],i=((terrain.height-1-y)*terrain.width+x)*4;pixels.data.set([...color,255],i)}
- ctx.putImageData(pixels,0,0);return canvas;
+// The scan is a coarse grid (30 or 60 m squares). Stretching it as a picture smears every patch, so the texture is
+// drawn at several pixels per square instead, with the border between two surfaces traced smoothly and kept sharp.
+const EDGE=.09;
+function paint(terrain,settings){
+ const {width:W,height:H,cells}=terrain,k=Math.max(1,Math.min(8,Math.floor(1024/Math.max(W,H))));
+ const canvas=document.createElement('canvas');canvas.width=W*k;canvas.height=H*k;
+ const ctx=canvas.getContext('2d'),image=ctx.createImageData(W*k,H*k),out=new Uint32Array(image.data.buffer),rgb=terrainColors(settings).map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
+ const pack=c=>(255<<24|Math.round(c[2])<<16|Math.round(c[1])<<8|Math.round(c[0]))>>>0,solid=rgb.map(pack),share=new Float32Array(rgb.length);
+ const at=(x,y)=>cells[Math.max(0,Math.min(H-1,y))*W+Math.max(0,Math.min(W-1,x))]||0;
+ // How much each square and its neighbours count at every position inside a square (a soft, rounded falloff).
+ const falloff=Array.from({length:k},(_,i)=>{const u=(i+.5)/k;return [.5*(1-u)*(1-u),.75-(u-.5)*(u-.5),.5*u*u];}),near=new Uint8Array(9);
+ // Canvas row zero is the north side; grid row zero is the south side.
+ for(let gy=0;gy<H;gy++)for(let gx=0;gx<W;gx++){
+  let flat=true;for(let n=0;n<9;n++){near[n]=at(gx+n%3-1,gy+Math.floor(n/3)-1);if(near[n]!==near[0])flat=false;}
+  for(let j=0;j<k;j++){const start=(H*k-1-gy*k-j)*W*k+gx*k;if(flat){out.fill(solid[near[0]],start,start+k);continue;}
+   for(let i=0;i<k;i++){
+    share.fill(0);for(let n=0;n<9;n++)share[near[n]]+=falloff[i][n%3]*falloff[j][(n/3)|0];
+    let first=0,second=-1;for(let n=1;n<share.length;n++)if(share[n]>share[first]){second=first;first=n;}else if(second<0||share[n]>share[second])second=n;
+    const mix=Math.min(1,.5+(share[first]-share[second])/(2*EDGE)),p=rgb[first],q=rgb[second];
+    out[start+i]=mix>=1?solid[first]:pack([q[0]+(p[0]-q[0])*mix,q[1]+(p[1]-q[1])*mix,q[2]+(p[2]-q[2])*mix]);}}
+ }
+ ctx.putImageData(image,0,0);return canvas;
 }
 const textureCache=new WeakMap();
+export function terrainTexture(terrain,settings){
+ const appearance=settings.mapAppearance==='light'?'light':'dark';let cached=textureCache.get(terrain);
+ if(cached?.appearance!==appearance){cached={appearance,canvas:paint(terrain,settings)};textureCache.set(terrain,cached);}
+ return cached.canvas;
+}
+// One pixel row at a time: along a row the ground is at a single distance, so each row is exact, with no seams.
 export function drawTerrainPerspective(ctx,terrain,view,settings,w,h){
- let cached=textureCache.get(terrain);const appearance=settings.mapAppearance||'dark';
- if(!cached||cached.appearance!==appearance){cached={appearance,canvas:terrainTexture(terrain,settings)};textureCache.set(terrain,cached)}
- const image=cached.canvas,tile=Math.min(2,Math.max(.125,160/terrain.step));
- const colors=terrainColors(settings);
- const drawTriangle=(a,b,c)=>{
-  const det=(b.u-a.u)*(c.v-a.v)-(c.u-a.u)*(b.v-a.v);if(Math.abs(det)<1e-8)return;
-  const aa=((b.x-a.x)*(c.v-a.v)-(c.x-a.x)*(b.v-a.v))/det,bb=((b.y-a.y)*(c.v-a.v)-(c.y-a.y)*(b.v-a.v))/det,cc=((c.x-a.x)*(b.u-a.u)-(b.x-a.x)*(c.u-a.u))/det,dd=((c.y-a.y)*(b.u-a.u)-(b.y-a.y)*(c.u-a.u))/det;
-  ctx.save();ctx.beginPath();const center={x:(a.x+b.x+c.x)/3,y:(a.y+b.y+c.y)/3};[a,b,c].forEach((p,i)=>{const d=Math.hypot(p.x-center.x,p.y-center.y)||1,x=p.x+(p.x-center.x)/d,y=p.y+(p.y-center.y)/d;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.clip();ctx.transform(aa,bb,cc,dd,a.x-aa*a.u-cc*a.v,a.y-bb*a.u-dd*a.v);ctx.imageSmoothingEnabled=true;ctx.drawImage(image,0,0);ctx.restore();
- };
- for(let y=0;y<terrain.height;y+=tile)for(let x=0;x<terrain.width;x+=tile){
-  const x2=Math.min(x+tile,terrain.width),y2=Math.min(y+tile,terrain.height),corners=[[x,y],[x2,y],[x2,y2],[x,y2]].map(([u,v])=>({wx:terrain.origin[0]+u*terrain.step,wy:terrain.origin[1]+(terrain.height-v)*terrain.step,u,v}));
-  const points=view.clipPolygon(corners);if(points.length<3||Math.max(...points.map(p=>p.x))<0||Math.min(...points.map(p=>p.x))>w||Math.max(...points.map(p=>p.y))<0||Math.min(...points.map(p=>p.y))>h)continue;
-  // Correct north/south texture row when filling the anti-seam underlay.
-  const row=terrain.height-1-Math.min(terrain.height-1,Math.floor((y+y2)/2)),col=Math.min(terrain.width-1,Math.floor((x+x2)/2));ctx.fillStyle=colors[terrain.cells[row*terrain.width+col]||0];ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill();
-  for(let i=1;i<points.length-1;i++)drawTriangle(points[0],points[i],points[i+1]);
+ const image=terrainTexture(terrain,settings),size=terrain.step*terrain.width/image.width,north=terrain.origin[1]+terrain.height*terrain.step,west=terrain.origin[0],east=west+terrain.width*terrain.step;
+ const line=1/(ctx.getTransform().d||1),far=view.top([[west,terrain.origin[1]],[east,terrain.origin[1]],[west,north],[east,north]]);
+ ctx.imageSmoothingEnabled=true;
+ for(let y=Math.max(0,Math.floor(far/line)*line);y<h;y+=line){
+  const m=view.row(y+line/2,west,north,size);if(!m)continue;
+  ctx.save();ctx.beginPath();ctx.rect(0,y,w,line);ctx.clip();ctx.transform(...m);ctx.drawImage(image,0,0);ctx.restore();
  }
 }

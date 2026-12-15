@@ -1,4 +1,5 @@
 import {NotificationView} from './notifications.mjs';
+import { showsRealCar } from './live-car.mjs';
 import {renderMobilePairing} from './mobile-pairing.mjs';
 import {parsePortEntry} from './robobeat.mjs';
 import { UpdatesView } from './updates.mjs';
@@ -10,6 +11,9 @@ import { demoTelemetry, demoMedia } from './demo.mjs';
 import { clamp, speedInUnits, gearLabel, durationLabel, arcPath, Trip } from './model.mjs';
 import { previewApi } from './preview.mjs';
 import { DECKS, decksForPlatform, DeckView, resolveDeck } from './decks.mjs';
+import { StartupShow } from './startup.mjs';
+import { MomentTracker, MomentsOverlay } from './moments.mjs';
+import { CrashCamView, syncCrashCamControls, bindCrashCamControls } from './replay.mjs';
 import { deckLibraryOrder, featuredDeckIds, sanitizeViewedDecks } from './deck-library.mjs';
 import { demoMap } from './map.mjs';
 
@@ -126,6 +130,8 @@ function applySettings(next) {
     if (document.activeElement !== $(id)) $(id).value = settings[key];
   }
   $('exclude-beamng-audio').checked=settings.excludeBeamngAudio!==false;
+  syncCrashCam();$('cinematic-target').value=settings.cinematicTarget||'app';
+  $('cinematic-crashes').checked=settings.cinematicCrashes!==false;$('cinematic-jumps').checked=settings.cinematicJumps!==false;$('moment-overlays').checked=settings.momentOverlays!==false;
   $('bass-flash-row').hidden=!settings.robobeatUnlocked;$('bass-flash').checked=!!settings.bassFlash;
   if(document.activeElement!==$('visualizer-motion'))$('visualizer-motion').value=settings.visualizerMotion??100;
   $('traffic-view').value=settings.trafficView||'full';$('camera-fps').disabled=!!settings.trafficView&&!['full','absolute'].includes(settings.trafficView);
@@ -252,14 +258,20 @@ function renderSlow(data, now) {
   text('clock', new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()));
 }
 
-let cameraInterestKey, cameraInterestAt=-Infinity;
+let cameraInterestKey, cameraInterestAt=-Infinity, startupShow;
+const momentTracker=new MomentTracker();let momentsOverlay;const replay=new CrashCamView(document.body);
+// Crash cam: on/off (the footer button) and where it plays (DriveDeck by default, or in the game, or both).
+const crashCamOn=()=>settings.crashCam!==false&&(settings.cinematicCrashes!==false||settings.cinematicJumps!==false);
+const syncCrashCam=()=>syncCrashCamControls(settings);
+const bindCrashCam=()=>bindCrashCamControls(()=>settings,save);
+const crashCamInApp=()=>crashCamOn()&&(settings.cinematicTarget||'app')!=='game';
 function frame(now) {
   const dt = lastFrame === null ? 16 : Math.min(100, now - lastFrame); lastFrame = now;
   const demo = settings.demo;
   const data = demo ? demoTelemetry((now - demoStarted) / 1000) : live;
   const effectiveDeck = resolveDeck(settings, data);
   $('app').dataset.deck = effectiveDeck;
-  const cameraInterest={deck:effectiveDeck,surroundings:effectiveDeck==='modular'&&deckView.modular.hasTile('traffic'),live:!demo&&data.connected,visible:document.visibilityState!=='hidden'},cameraKey=JSON.stringify(cameraInterest);
+  const cameraInterest={deck:effectiveDeck,...(effectiveDeck==='reality'?{aspect:deckView.reality.aspect()}:['model-s','model-three'].includes(effectiveDeck)?{aspect:deckView.tesla.trafficAspect(effectiveDeck)}:{}),...(showsRealCar(effectiveDeck,settings)?{car:true}:{}),surroundings:effectiveDeck==='modular'&&deckView.modular.hasTile('traffic'),live:!demo&&data.connected,visible:document.visibilityState!=='hidden'},cameraKey=JSON.stringify(cameraInterest);
   if(cameraKey!==cameraInterestKey||now-cameraInterestAt>500){cameraInterestKey=cameraKey;cameraInterestAt=now;void api.cameraInterest?.(cameraInterest).catch(()=>{});}
   liveTrip.update(live, now); if (demo) demoTrip.update(data, now);
   const maxRpm = !demo && data.connected && Number.isFinite(data.maxRpm) && data.maxRpm >= 1000 ? data.maxRpm : settings.maxRpm;
@@ -269,9 +281,17 @@ function frame(now) {
   smoothRpm += ((data.connected ? data.rpm || 0 : 0) - smoothRpm) * mix;
   smoothSpeed += ((data.connected ? speedInUnits(data.speedMps || 0, settings.units) : 0) - smoothSpeed) * mix;
   classicMotion.update(animationState,media,!settings.demo&&settings.animatedArtwork&&effectiveDeck==='classic');
+  // Greeting on first spawn, and a gauge sweep when the car spawns or its engine starts (live drives only).
+  startupShow ??= new StartupShow(document.body);
+  const sweep = startupShow.update({ data, now, rpm: smoothRpm, speed: smoothSpeed, maxRpm, maxSpeed: settings.units === 'kmh' ? 260 : 160, enabled: !demo });
+  // Drift combos, stunts and police chases: overlaid on every deck; the Era deck shows them in its own style.
+  const moments = momentTracker.update(!demo && data.connected ? data.moments : null, now);
+  momentsOverlay ??= new MomentsOverlay(document.body);
+  momentsOverlay.update(moments, { hidden: effectiveDeck === 'era' || effectiveDeck === 'classic' || settings.momentOverlays === false });
+  replay.update(now, { enabled: !demo && crashCamInApp() });
   deckView.update({ animation:animationState, settings, data, audio: audioState, map: demo ? demoMap((now - demoStarted) / 1000) : mapState,
-    media: demo ? currentDemoMedia(now) : media, rpm: smoothRpm, speed: smoothSpeed, maxRpm,
-    trip: demo ? demoTrip : liveTrip, now });
+    media: demo ? currentDemoMedia(now) : media, rpm: sweep?.rpm ?? smoothRpm, speed: sweep?.speed ?? smoothSpeed, maxRpm,
+    trip: demo ? demoTrip : liveTrip, now, moments });
   markDeckViewed(effectiveDeck);
   text('speed-value', data.connected ? Math.round(smoothSpeed) : '—');
   text('rpm-value', data.connected ? (smoothRpm / 1000).toFixed(1) : '—');
@@ -292,7 +312,13 @@ function openPanel(tab) {
   text('panel-title', tab === 'themes' ? 'Your cockpit.' : tab === 'connection' ? 'Let’s get connected.' : 'Find your place.');
   $('panel-close').focus();
   if (tab === 'display') void refreshDisplays();
+  if (tab === 'connection') void refreshModsWarning();
 }
+// BeamNG turns mods off after an update; say so here, and clear it once they are back on.
+async function refreshModsWarning() {
+  try { $('mods-off-warning').hidden = (await api.modsStatus?.())?.off !== true; } catch { $('mods-off-warning').hidden = true; }
+}
+setInterval(() => { if (!$('settings-panel').hidden && !$('tab-connection').hidden) void refreshModsWarning(); }, 3000);
 function closePanel() { $('settings-panel').hidden = true; $('panel-backdrop').hidden = true; previousFocus?.focus(); }
 async function refreshDisplays() {
   try { displayList = await api.getDisplays(); renderDisplays(); } catch (error) { toast(error.message, true); }
@@ -369,6 +395,8 @@ function bindEvents() {
   $('udp-port').oninput=()=>{if(parsePortEntry($('udp-port').value)?.unlock)void applyPort();};
   $('brightness').oninput = event => { $('app').style.setProperty('--brightness', event.target.value / 100); text('brightness-value', `${event.target.value}%`); };
   $('exclude-beamng-audio').onchange=e=>save({excludeBeamngAudio:e.target.checked});
+  bindCrashCam();$('cinematic-target').onchange=e=>save({cinematicTarget:e.target.value});
+  $('cinematic-crashes').onchange=e=>save({cinematicCrashes:e.target.checked});$('cinematic-jumps').onchange=e=>save({cinematicJumps:e.target.checked});$('moment-overlays').onchange=e=>save({momentOverlays:e.target.checked});
   $('bass-flash').onchange=e=>save({bassFlash:e.target.checked});
   $('visualizer-motion').oninput=e=>{settings.visualizerMotion=Number(e.target.value);text('visualizer-motion-value',`${e.target.value}%`);};
   $('traffic-view').onchange=e=>save({trafficView:e.target.value});
@@ -400,10 +428,15 @@ function bindEvents() {
 
 async function boot() {
   hydrateIcons(); deckCards();
-  api.onCamera?.(frame=>{const image=new Image();image.onload=()=>{window.driveDeckCamera={image,side:frame.side,time:performance.now()};};image.src=frame.image;});
+  // Frames arrive as raw bytes; createImageBitmap decodes them off the main thread.
+  api.onCamera?.(frame=>{if(!frame?.bytes)return;void createImageBitmap(new Blob([frame.bytes],{type:frame.type||'image/png'})).then(image=>{const time=performance.now();
+    if(frame.kind==='cine'){replay.add({image,shot:frame.shot,kind:frame.shotKind,t:frame.t},time);return;}
+    if(frame.kind==='chase'){const previous=window.driveDeckChase,gap=previous?time-previous.time:0;window.driveDeckChase={image,time,cost:frame.cost,fps:previous&&gap<1500?(previous.fps?previous.fps*.8+.2*1000/Math.max(1,gap):1000/Math.max(1,gap)):0};previous?.image?.close?.();}
+    else if(frame.kind==='car'){const previous=window.driveDeckCar;window.driveDeckCar={image,time,cost:frame.cost};previous?.image?.close?.();}
+    else{const previous=window.driveDeckCamera;window.driveDeckCamera={image,side:frame.side,time};previous?.image?.close?.();}}).catch(()=>{});});
   classicLevels=new AudioCanvas($('classic-levels'),6);
   notificationView=new NotificationView(api,save);
-  deckView = new DeckView($('deck-stage'), { playback, seek:seekMedia, lyrics:api.lyrics, modularSave: patch => save(patch.modularLayout?.length ? { ...patch, modularDesktopConfigured:true } : patch), gtAtlasTheme:()=>save({gtAtlasAppearance:settings.gtAtlasAppearance==='dark'?'light':'dark'}), atlasView:()=>save({atlasView:settings.atlasView==='3d'?'2d':'3d'}), trafficView:value=>save({trafficView:value}),drivingOptions:patch=>save(patch), plaidView:value=>save({plaidView:value}), martinCenter:value=>save({martinCenter:value}), civettaPage:value=>save({civettaPage:value}), miniPlayerView:value=>save({miniPlayerView:value}), animationFailed:(source,key)=>api.animationFailed?.(source,key), audioView: value => save({audioView:value}), songVisualizer: () => save({songVisualizer:!settings.songVisualizer}), zoom: factor => save(settings.deck==='gt-atlas' ? {gtAtlasZoom:clamp((settings.gtAtlasZoom??1)*factor,.4,8)} : {mapZoom:clamp(settings.mapZoom*factor,.4,3)}), compass: () => save({ mapHeadingUp: !settings.mapHeadingUp }) });
+  deckView = new DeckView($('deck-stage'), { playback, seek:seekMedia, lyrics:api.lyrics, modularSave: patch => save(patch.modularLayout?.length ? { ...patch, modularDesktopConfigured:true } : patch), gtAtlasTheme:()=>save({gtAtlasAppearance:settings.gtAtlasAppearance==='dark'?'light':'dark'}), atlasView:()=>save({atlasView:settings.atlasView==='3d'?'2d':'3d'}), trafficView:value=>save({trafficView:value}),drivingOptions:patch=>save(patch), realityOptions:patch=>save(patch), eraMode:value=>save({eraMode:value}), plaidView:value=>save({plaidView:value}), martinCenter:value=>save({martinCenter:value}), civettaPage:value=>save({civettaPage:value}), miniPlayerView:value=>save({miniPlayerView:value}), animationFailed:(source,key)=>api.animationFailed?.(source,key), audioView: value => save({audioView:value}), songVisualizer: () => save({songVisualizer:!settings.songVisualizer}), zoom: factor => save(settings.deck==='gt-atlas' ? {gtAtlasZoom:clamp((settings.gtAtlasZoom??1)*factor,.4,8)} : {mapZoom:clamp(settings.mapZoom*factor,.4,3)}), compass: () => save({ mapHeadingUp: !settings.mapHeadingUp }) });
   classicMotion=new MotionArtwork($('album-motion'),(source,key)=>api.animationFailed?.(source,key));
   const revs = document.createElement('div'); revs.className = 'sport-revs'; revs.setAttribute('aria-hidden', 'true'); revs.innerHTML = '<i></i>'.repeat(28); document.querySelector('.cluster').append(revs);
   api.onTelemetry(value => { live = value; }); api.onMedia(value => { media = value; }); api.onSettings(applySettings);
@@ -418,13 +451,15 @@ async function boot() {
   if(api.openMobileInstructions)$('mobile-instructions').onclick=()=>api.openMobileInstructions();
   if(api.mobileStatus){showMobile(await api.mobileStatus());$('mobile-toggle').onclick=async()=>{const button=$('mobile-toggle');button.disabled=true;try{showMobile(await (mobileRunning?api.stopMobile():api.startMobile()));}finally{button.disabled=false;}};}
   animationState=initial.animation||animationState;renderAnimationStatus();
-  updateView.render(initial.updates);updateView.currentRelease=initial.currentRelease;if(initial.showInstalledNotes)updateView.showInstalled(initial.currentRelease);
+  updateView.render(initial.updates);updateView.currentRelease=initial.currentRelease;
   audioState = initial.audio || audioState;
   mapState = initial.map || mapState;
   $('app').dataset.fullscreen = String(!!fullscreen);
   $('resolution-width').value=initial.settings.windowWidth||1560;$('resolution-height').value=initial.settings.windowHeight||650;const selectedSize=$('resolution-width').value+'x'+$('resolution-height').value;$('resolution-preset').value=[...$('resolution-preset').options].some(o=>o.value===selectedSize)?selectedSize:'custom';
   appPlatform=initial.platform;availableDecks=decksForPlatform(initial.platform,initial.settings.robobeatUnlocked);deckCards();applySettings(initial.settings); text('app-version', `VERSION ${initial.version}${initial.platform==='linux'?' · LINUX EXPERIMENTAL':''}`); bindEvents();
-  void notificationView.offerSetup(initial.platform,initial.settings);
+  // One popup at a time: the mods reminder first, then what's new and the notification question.
+  const otherPopups=()=>{if(initial.showInstalledNotes)updateView.showInstalled(initial.currentRelease);void notificationView.offerSetup(initial.platform,settings);};
+  if(initial.showModsReminder){const reminder=$('mods-reminder');$('mods-reminder-close').onclick=()=>reminder.close();reminder.addEventListener('close',()=>{void api.acknowledgeModsReminder?.();otherPopups();},{once:true});reminder.showModal();}else otherPopups();
   $('app').dataset.ready = 'true'; requestAnimationFrame(frame);
 }
 boot().catch(error => { console.error(error); toast(`DriveDeck could not start: ${error.message}`, true); });

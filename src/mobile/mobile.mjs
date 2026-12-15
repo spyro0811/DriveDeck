@@ -3,7 +3,11 @@ import {ScreenAwake} from './screen-awake.mjs';
 import {phoneJson} from './connection.mjs';
 import {MapMotion} from './map-motion.mjs';
 import { deckLibraryOrder, featuredDeckIds, sanitizeViewedDecks } from '/renderer/deck-library.mjs';
-import {DECKS,DeckView} from '/renderer/decks.mjs';
+import {DECKS as ALL_DECKS,DeckView} from '/renderer/decks.mjs';
+import {MomentTracker} from '/renderer/moments.mjs';
+import {syncCrashCamControls,bindCrashCamControls} from '/renderer/replay.mjs';
+// Desktop-only decks need game frames the phone cannot receive.
+const DECKS=ALL_DECKS.filter(d=>!d.desktopOnly);
 const $=id=>document.getElementById(id);
 let awakeNoticeTimer,awakeReported=false;
 const screenAwake=new ScreenAwake({report:active=>{
@@ -31,9 +35,12 @@ if(token.length===8){$('pair-code').value=token;token='';void $('pair-form').req
 if(!token)$('pairing').showModal();
 
 const mapMotion=new MapMotion();let geometryRevision=0;let current=null,map={roads:[],route:[],position:null,connected:false},lastSeen=0,lastFrame=performance.now(),rpm=0,speed=0,preview={image:null},vehicle='',previewVehicle='';let connection=null,renderFailed=false,lastPaint=0,artworkRevision='',cachedArtwork=null;
-let preferences={};try{preferences=JSON.parse(readLocal('drivedeck-phone')||'{}')||{};}catch{}if(preferences.deck==='scenes')preferences.deck='lyrics';if(!DECKS.some(d=>d.id===preferences.deck))delete preferences.deck;let settings={deck:'m235',units:'mph',mapZoom:1,mapAppearance:'dark',mapHeadingUp:true,atlasView:'2d',miniPlayerView:'visualizer',...preferences,demo:false};
+let preferences={};try{preferences=JSON.parse(readLocal('drivedeck-phone')||'{}')||{};}catch{}if(preferences.deck==='scenes')preferences.deck='lyrics';if(!DECKS.some(d=>d.id===preferences.deck))delete preferences.deck;let settings={deck:'m235',units:'mph',mapZoom:1,mapAppearance:'dark',mapHeadingUp:true,atlasView:'2d',miniPlayerView:'visualizer',eraMode:'auto',...preferences,demo:false};
+// Drift, stunt and chase state for the Era deck, from the moments the PC passes on.
+const momentTracker=new MomentTracker();
 const viewedDecks = new Set(sanitizeViewedDecks(preferences.viewedFeaturedDecks));
 let desktopModular = null;
+let loadedBuild = null;
 let desktopModularKey = '';
 const usesPhoneLayout = () => settings.modularSource === 'phone';
 const modularLocked = () => settings.deck === 'modular' && !usesPhoneLayout() && desktopModular?.ready !== true;
@@ -62,9 +69,16 @@ function chooseModularSource(source) {
 }
 
 window.driveDeck={vehiclePreview:async()=>preview};
-function save(){renderFailed=false;resize();writeLocal('drivedeck-phone',JSON.stringify({viewedFeaturedDecks:[...viewedDecks],gtAtlasAppearance:settings.gtAtlasAppearance,gtAtlasZoom:settings.gtAtlasZoom,modularLayout:settings.modularLayout,modularPresets:settings.modularPresets,modularAppearance:settings.modularAppearance,modularSource:settings.modularSource,deck:settings.deck,trafficView:settings.trafficView,units:settings.units,mapZoom:settings.mapZoom,audioView:settings.audioView,atlasView:settings.atlasView,martinCenter:settings.martinCenter,plaidView:settings.plaidView,miniPlayerView:settings.miniPlayerView}));}
+function save(){renderFailed=false;resize();writeLocal('drivedeck-phone',JSON.stringify({viewedFeaturedDecks:[...viewedDecks],gtAtlasAppearance:settings.gtAtlasAppearance,gtAtlasZoom:settings.gtAtlasZoom,modularLayout:settings.modularLayout,modularPresets:settings.modularPresets,modularAppearance:settings.modularAppearance,modularSource:settings.modularSource,deck:settings.deck,trafficView:settings.trafficView,units:settings.units,mapZoom:settings.mapZoom,audioView:settings.audioView,atlasView:settings.atlasView,martinCenter:settings.martinCenter,plaidView:settings.plaidView,miniPlayerView:settings.miniPlayerView,eraMode:settings.eraMode,crashCamCollapsed:settings.crashCamCollapsed}));}
 const view=new DeckView($('stage'),{modularSave:patch=>{if(!usesPhoneLayout())return false;Object.assign(settings,patch);save();return true;},
-  modularSwitchSource:()=>chooseModularSource(usesPhoneLayout()?'desktop':'phone'),zoom:f=>{if(settings.deck==='gt-atlas')settings.gtAtlasZoom=Math.max(.4,Math.min(8,(settings.gtAtlasZoom??1)*f));else settings.mapZoom=Math.max(.4,Math.min(3,settings.mapZoom*f));save();},compass:()=>settings.mapHeadingUp=!settings.mapHeadingUp,miniPlayerView:value=>{settings.miniPlayerView=value;save();},gtAtlasTheme:()=>{settings.gtAtlasAppearance=settings.gtAtlasAppearance==='dark'?'light':'dark';save();},atlasView:()=>{settings.atlasView=settings.atlasView==='3d'?'2d':'3d';save();},lyrics:()=>phoneJson('/api/lyrics',{headers:{Authorization:'Bearer '+token}}),audioView:v=>{settings.audioView=v;save();},songVisualizer:()=>{settings.songVisualizer=!settings.songVisualizer;},trafficView:async v=>{try{await phoneJson('/api/driving-view',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({mode:v})});settings.trafficView=v;save();return true;}catch(error){$('connection').textContent=error.message;return false;}},drivingOptions:async patch=>{try{await phoneJson('/api/driving-view',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({mode:settings.trafficView||'full',...patch})});Object.assign(settings,patch);save();}catch(error){$('connection').textContent=error.message;}},plaidView:v=>{settings.plaidView=v;save();},martinCenter:v=>{settings.martinCenter=v;save();},civettaPage:v=>settings.civettaPage=v});
+  modularSwitchSource:()=>chooseModularSource(usesPhoneLayout()?'desktop':'phone'),zoom:f=>{if(settings.deck==='gt-atlas')settings.gtAtlasZoom=Math.max(.4,Math.min(8,(settings.gtAtlasZoom??1)*f));else settings.mapZoom=Math.max(.4,Math.min(3,settings.mapZoom*f));save();},compass:()=>settings.mapHeadingUp=!settings.mapHeadingUp,miniPlayerView:value=>{settings.miniPlayerView=value;save();},gtAtlasTheme:()=>{settings.gtAtlasAppearance=settings.gtAtlasAppearance==='dark'?'light':'dark';save();},atlasView:()=>{settings.atlasView=settings.atlasView==='3d'?'2d':'3d';save();},lyrics:()=>phoneJson('/api/lyrics',{headers:{Authorization:'Bearer '+token}}),audioView:v=>{settings.audioView=v;save();},songVisualizer:()=>{settings.songVisualizer=!settings.songVisualizer;},trafficView:async v=>{try{await phoneJson('/api/driving-view',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({mode:v})});settings.trafficView=v;save();return true;}catch(error){$('connection').textContent=error.message;return false;}},drivingOptions:async patch=>{try{await phoneJson('/api/driving-view',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({mode:settings.trafficView||'full',...patch})});Object.assign(settings,patch);save();}catch(error){$('connection').textContent=error.message;}},plaidView:v=>{settings.plaidView=v;save();},martinCenter:v=>{settings.martinCenter=v;save();},eraMode:v=>{settings.eraMode=v;save();},civettaPage:v=>settings.civettaPage=v});
+// CRASH CAM controls: the arrow is this phone's own; everything else changes the PC's crash cam.
+bindCrashCamControls(()=>settings,async patch=>{
+  if('crashCamCollapsed' in patch){settings.crashCamCollapsed=patch.crashCamCollapsed;save();return;}
+  Object.assign(settings,patch);syncCrashCamControls(settings);
+  try{await phoneJson('/api/crash-cam',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(patch)});}
+  catch(error){$('connection').textContent=error.message;}
+});
 function renderDeckCards() {
   $('cards').innerHTML = deckLibraryOrder(DECKS, viewedDecks).map(({id, name, isNew}) =>
     `<button data-deck="${id}" aria-pressed="${id === settings.deck}"><img loading="lazy" decoding="async" src="/renderer/assets/decks/${id}.png" alt=""><strong class="deck-card-name">${name}${isNew ? '<span class="deck-new-tag">NEW</span>' : ''}</strong></button>`).join('');
@@ -98,6 +112,7 @@ async function poll(state){
   const next=await api('state?artwork='+encodeURIComponent(artworkRevision)+'&deck='+encodeURIComponent(deck)+(scenery?'&surroundings=1':''),state);if(connection!==state)return;
   if (deck === 'modular') updateDesktopModular(next.modular);
   if(next.media){next.media.updatedAt=Date.now();if(Object.prototype.hasOwnProperty.call(next.media,'artwork'))cachedArtwork=next.media.artwork;else next.media.artwork=cachedArtwork;artworkRevision=next.media.artworkRevision||'';}
+  if(next.build){if(loadedBuild&&next.build!==loadedBuild){location.reload();return;}loadedBuild=next.build;}
   current=next;if(next.version&&$('phone-version'))$('phone-version').textContent=next.version;lastSeen=performance.now();state.failures=0;if(!renderFailed)$('connection-recovery').hidden=true;
   if(needsMap()&&current.mapPose?.revision!==geometryRevision&&!state.mapBusy)void pollMap(state);
   const id=current.data.vehicleId+':'+current.data.vehicleName;
@@ -152,12 +167,14 @@ function frame(now) {
       animation: { source:'cover' },
       rpm, speed, maxRpm: data.maxRpm || settings.maxRpm || 8000,
       trip: { meters:0, seconds:0 }, now,
+      moments: momentTracker.update(data.connected ? data.moments : null, now),
     });
     if (!locked && !$('library').open && featuredDeckIds.includes(settings.deck) && !viewedDecks.has(settings.deck)) {
       viewedDecks.add(settings.deck);
       renderDeckCards();
       save();
     }
+    syncCrashCamControls(settings);
     if (online) $('connection').textContent = data.connected
       ? 'Live · ' + (data.vehicleName || 'BeamNG.drive') : 'PC connected · waiting for BeamNG';
     $('units').textContent = settings.units.toUpperCase();

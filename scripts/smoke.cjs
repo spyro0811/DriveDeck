@@ -4,16 +4,31 @@ exports.run=async({app,window,telemetry,settingsFile})=>{const dir=path.resolve(
 const until=async code=>{for(let i=0;i<120;i++){if(await js(code))return;await delay(70)}throw Error('Timed out: '+code)};const check=async(name,fn)=>{await fn();checks.push(name);console.log('PASS '+name)};const shot=async(name,w=2560,h=720)=>{window.setContentSize(w,h);await window.webContents.capturePage();await delay(200);fs.writeFileSync(path.join(dir,name+'.png'),(await window.webContents.capturePage()).toPNG());};
 try{
 await check('Desktop boot, lyrics IPC and retired settings migration',async()=>{await until("document.getElementById('app').dataset.ready==='true'");const reserve=dgram.createSocket('udp4');await new Promise(r=>reserve.bind(0,'127.0.0.1',r));port=reserve.address().port;await new Promise(r=>reserve.close(r));const initial=await js(`window.driveDeck.updateSettings({port:${port},deck:'classic',miniPlayerView:'lyrics',autoDeck:false,demo:false,animatedArtwork:false})`);assert.equal(initial.ok,true);await until("document.getElementById('app').dataset.deck==='ultra'");const state=await js('window.driveDeck.bootstrap()');assert.equal(state.settings.miniPlayerView,'lyrics');assert.equal(state.lyrics,undefined);assert.equal(await js("typeof window.driveDeck.lyrics"),'function');assert.equal(await js("document.querySelector('select#deck-select')"),null);});
+await check('Connect warns while BeamNG has mods turned off after an update, and clears once they are on',async()=>{
+ const user=path.join(dir,'beamng-user'),write=off=>fs.writeFileSync(path.join(user,'settings/settings.json'),JSON.stringify({disableModsAfterUpdate:off})),before=process.env.DRIVEDECK_BEAMNG_USER;
+ fs.mkdirSync(path.join(user,'settings'),{recursive:true});process.env.DRIVEDECK_BEAMNG_USER=user;
+ try{write(true);await js("document.getElementById('connection-button').click()");await until("!document.getElementById('mods-off-warning').hidden");
+  await js("document.querySelectorAll('dialog[open]').forEach(d=>d.close())");window.setContentSize(1280,720);await delay(200);
+  assert.equal(await js("(()=>{const r=document.getElementById('mods-off-warning').getBoundingClientRect(),p=document.querySelector('.panel-scroll').getBoundingClientRect();return r.height>40&&r.top>=p.top-1&&r.bottom<=p.bottom+1})()"),true,'visible without scrolling');await shot('mods-off-warning',1280,720);
+  write(false);await until("document.getElementById('mods-off-warning').hidden");assert.equal(await js("getComputedStyle(document.getElementById('mods-off-warning')).display"),'none');
+ }finally{if(before===undefined)delete process.env.DRIVEDECK_BEAMNG_USER;else process.env.DRIVEDECK_BEAMNG_USER=before;await js("document.getElementById('panel-close').click()");}
+});
 await check('Window resolution applies, validates dimensions and saves for restart',async()=>{const result=await js('window.driveDeck.setResolution(1280,720)');assert.equal(result.ok,true);await delay(150);assert.deepEqual(window.getContentSize(),[1280,720]);assert.equal(JSON.parse(fs.readFileSync(settingsFile)).windowWidth,1280);assert.equal((await js('window.driveDeck.setResolution(12,12)')).ok,false);await js('window.driveDeck.setResolution(1560,650)');});
-await check('Deck library displays all 17 actual dashboard images and no retired decks',async()=>{await js("document.getElementById('deck-library-button').click()");await until("document.getElementById('deck-library').open&&[...document.querySelectorAll('#deck-grid img')].every(i=>i.complete&&i.naturalWidth>0)");assert.equal(await js("document.querySelectorAll('[data-deck-choice]').length"),17);assert.equal(await js("document.querySelector('[data-deck-choice=classic],[data-deck-choice=scenes]')"),null);await shot('deck-library');await shot('deck-library-compact',1000,600);await js("document.getElementById('deck-library-close').click()");});
+await check('Deck library displays all 19 actual dashboard images and no retired decks',async()=>{await js("document.getElementById('deck-library-button').click()");await until("document.getElementById('deck-library').open&&[...document.querySelectorAll('#deck-grid img')].every(i=>i.complete&&i.naturalWidth>0)");assert.equal(await js("document.querySelectorAll('[data-deck-choice]').length"),19);assert.equal(await js("document.querySelector('[data-deck-choice=classic],[data-deck-choice=scenes]')"),null);await shot('deck-library');await shot('deck-library-compact',1000,600);await js("document.getElementById('deck-library-close').click()");});
 await check('New deck cards return to library order once viewed', async () => {
   const cards = () => js("[...document.querySelectorAll('#deck-grid .deck-choice')].map(card => [card.dataset.deckChoice, !!card.querySelector('.deck-new-tag')])");
-  assert.deepEqual((await cards()).slice(0, 4), [['gt-atlas', true], ['modular', true], ['lyrics', true], ['martin', false]]);
+  const order = await cards();
+  assert.deepEqual(order.slice(0, 5), [['era', true], ['reality', true], ['gt-atlas', true], ['modular', true], ['lyrics', true]]);
+  assert.equal(order[5][1], false, 'only featured decks are marked new');
   for (const deck of ['gt-atlas', 'modular', 'lyrics']) {
     await js(`document.getElementById('deck-library-button').click(); document.querySelector('[data-deck-choice=${deck}]').click()`);
     await until(`!document.getElementById('deck-library').open && !document.querySelector('[data-deck-choice=${deck}] .deck-new-tag')`);
   }
-  assert.deepEqual((await cards()).slice(10, 12), [['modular', false], ['lyrics', false]]);
+  // Viewed decks lose the tag and drop back to library order; the unviewed new ones stay in front.
+  const after = await cards(), at = id => after.findIndex(([d]) => d === id);
+  assert.deepEqual(after.slice(0, 2), [['era', true], ['reality', true]]);
+  for (const deck of ['gt-atlas', 'modular', 'lyrics']) assert.ok(at(deck) > 1 && after[at(deck)][1] === false, deck + ' back in library order');
+  assert.ok(at('modular') < at('lyrics'), 'library order kept');
   await until("(async () => (await window.driveDeck.bootstrap()).settings.viewedFeaturedDecks.length === 3)()");
   assert.deepEqual(JSON.parse(fs.readFileSync(settingsFile)).viewedFeaturedDecks, ['gt-atlas', 'modular', 'lyrics']);
 });

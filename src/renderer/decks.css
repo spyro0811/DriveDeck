@@ -345,7 +345,7 @@
 .martin-current-car>small{display:block;width:100%;font-size:8px;color:#91a194;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Plaid Track: black instrument glass, thin white type, real thermal readings. */
 .plaid-track{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative;background:#030405;color:#f0f2f3;border:1px solid #24282b;border-radius:18px;font-family:'Segoe UI Variable Display','Segoe UI',sans-serif;--pt-coolant:#657078;--pt-oil:#657078}
-.pt-heading{height:96px;flex-shrink:0;padding:48px 30px 8px;display:flex;align-items:center;justify-content:space-between;gap:18px}.pt-heading>b{font-size:13px;letter-spacing:4px;font-weight:500}.pt-heading>b>span{color:#dfad46;font-size:9px;letter-spacing:2px}.pt-heading>span{font-size:8px;letter-spacing:1.6px;color:#76818a}.pt-heading>button{min-height:36px;max-width:290px;background:#11161a;border:1px solid #343e45;border-radius:8px;padding:9px 14px;font-size:11px;color:#ccd3d7}
+.pt-heading{height:96px;flex-shrink:0;padding:48px 30px 8px;display:flex;align-items:center;justify-content:space-between;gap:18px}.pt-heading>b{font-size:13px;letter-spacing:4px;font-weight:500}.pt-heading>b>span{color:#dfad46;font-size:9px;letter-spacing:2px}.pt-heading>span{font-size:8px;letter-spacing:1.6px;color:#76818a}.pt-heading .pt-display-button{min-height:36px;max-width:290px;background:#11161a;border:1px solid #343e45;border-radius:8px;padding:9px 14px;font-size:11px;color:#ccd3d7}
 .pt-body{container-type:size;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:30px;flex:1;min-height:0;padding:0 4%;align-items:center}.pt-center{position:relative;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center}.pt-drive-time{display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 0 8px}.pt-drive-time>small{color:#7d898e;font-size:8px;letter-spacing:1.5px}.pt-drive-time>strong{font-size:22px;font-weight:550;font-variant-numeric:tabular-nums}.pt-drive-time>span{font-size:10px;color:#8a969e;max-width:280px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pt-thermal{display:flex;flex:1;min-height:0;flex-direction:column;align-items:center;width:100%;gap:5px}.pt-chassis-layout{position:relative;flex:1;min-height:0;width:100%;display:flex;justify-content:center}.pt-chassis{height:100%;width:auto;max-width:70%;filter:drop-shadow(0 9px 11px #000);overflow:visible}.pt-pressure{position:absolute;font-size:13px;color:#9ea9af;font-variant-numeric:tabular-nums}.pt-fl{left:12%;top:15%}.pt-fr{right:12%;top:15%}.pt-rl{left:12%;bottom:15%}.pt-rr{right:12%;bottom:15%}.pt-temp-bar{width:min(250px,90%);text-align:center}.pt-temp-bar>span{font-size:8px;letter-spacing:1px;color:#8b969c;display:block;margin:4px 0}.pt-temp-bar b{font-size:11px;font-weight:500;color:#dce1e3;margin-left:7px}.pt-temp-bar>div{display:flex;gap:3px;height:10px}.pt-temp-bar i{display:block;flex:1;background:#242a2f;border-radius:1px;transform:skew(-5deg)}.pt-temp-bar i.lit{background:#d9dfe1}.pt-temp-bar i:nth-child(n+24).lit{background:#e2ad47}.pt-temp-bar i:nth-child(n+27).lit{background:#ec5a45}.pt-schematic-note{font-size:7px;letter-spacing:.7px;color:#5f6e76;margin-top:3px;white-space:nowrap}
 .pt-g-panel{display:flex;flex-direction:column;align-items:center;min-width:0}.pt-g-title{font-size:8px;letter-spacing:1.3px;color:#7c858d;width:100%;text-align:center}.pt-g-title>span{margin-left:10px;color:#4e5962;font-size:7px}.pt-g{width:min(100%,65cqh);height:auto;max-height:65cqh;overflow:visible}.pt-g-panel>strong{font-size:16px;font-weight:400;color:#aeb8bf;font-variant-numeric:tabular-nums}.pt-sensor-list{display:none;width:90%;margin-top:15px}.pt-sensor-list>span{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.6px;border-top:1px solid #20282e;padding:10px 0;color:#78868f}.pt-sensor-list b{font-weight:500;color:#d2d9dd}
@@ -463,3 +463,217 @@
 
 [data-deck=gt-atlas] .ultra-deck { background:#e4e5e8; }
 [data-deck=gt-atlas] .map-shade,[data-deck=gt-atlas][data-map-appearance=dark] .map-shade { background:none; }
+
+/* Reality View */
+.reality-deck{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:#0a0f16;color:#eef3f8;border:1px solid #1c2633}
+.reality-deck[hidden],.reality-deck [hidden]{display:none!important}
+.reality-stage{position:relative;flex:1;min-height:0;overflow:hidden}
+.reality-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.reality-vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 62%,transparent 58%,#05080dc0 100%),linear-gradient(#05080db0,transparent 20%,transparent 76%,#05080d99)}
+.reality-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:14px 22px}
+.reality-brand b{font-size:13px;letter-spacing:3px;font-weight:650}.reality-brand small{font-size:9px;letter-spacing:2.4px;color:#7fb4ff;margin-left:6px}
+.reality-switch{display:flex;background:#ffffff12;border:1px solid #ffffff1f;border-radius:999px;padding:3px;margin-left:10px}
+.reality-switch button{border:0;background:transparent;color:#aab6c3;font-size:11px;padding:6px 14px;border-radius:999px;cursor:pointer}
+.reality-switch button[aria-pressed=true]{background:#2f86ff;color:#fff}
+.reality-status{margin-left:auto;font-size:9px;letter-spacing:1.8px;color:#9fb0c2;white-space:nowrap}
+.reality-settings-open{width:32px;height:32px;border-radius:50%;border:1px solid #ffffff21;background:#ffffff0d;color:#dfe7ef;display:grid;place-items:center;cursor:pointer;padding:0}
+.reality-settings-open svg{width:16px;height:16px}
+.reality-hud{position:absolute;left:26px;bottom:16px;display:flex;flex-direction:column;gap:2px;text-shadow:0 2px 12px #000a;pointer-events:none}
+.reality-speed strong{font-size:clamp(34px,9vh,72px);font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
+.reality-speed small{font-size:12px;letter-spacing:2px;color:#a9b7c6;margin-left:8px}
+.reality-gear-row{display:flex;gap:12px;align-items:baseline;font-size:12px;color:#a9b7c6}.reality-gear-row b{font-size:18px;color:#fff}
+.reality-drive-mode{font-size:9px;letter-spacing:2px;color:#7fb4ff;min-height:11px}
+.reality-signal{position:absolute;top:50%;width:54px;height:54px;margin-top:-27px;display:grid;place-items:center;border-radius:50%;background:#11d16a22;color:#2ee27c;animation:reality-blink .7s steps(2,start) infinite;pointer-events:none}
+.reality-signal[data-side=left]{left:24px}.reality-signal[data-side=right]{right:24px}.reality-signal svg{width:28px;height:28px}
+@keyframes reality-blink{to{visibility:hidden}}
+.reality-waiting{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;background:radial-gradient(ellipse at 50% 70%,#1a2635,#0a0f16 70%)}.reality-waiting b{font-size:15px;font-weight:500;letter-spacing:.5px;color:#c4cfdb}
+.reality-note{max-width:min(560px,80vw);margin:0;padding:9px 14px;border-radius:12px;background:#0c1420d9;border:1px solid #2f86ff55;font-size:11px;line-height:1.45;color:#d4dde8}
+.reality-footer{height:80px;flex-shrink:0;display:flex;align-items:center;gap:18px;padding:0 22px;border-top:1px solid #ffffff0b}
+.reality-footer>div{flex:1;min-width:0;display:flex;justify-content:center}
+.reality-deck .deck-media{max-width:1050px;width:100%;margin:0;background:#ffffff05}
+.reality-vehicle{display:flex;align-items:center;gap:8px;font-size:12px;color:#c4cfdb;width:190px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.reality-vehicle svg{width:18px;height:18px;flex-shrink:0}
+.reality-fuel{width:190px;text-align:right;font-size:12px;color:#9fb0c2}
+.reality-settings{width:min(520px,92vw);border:1px solid #ffffff1f;border-radius:18px;background:#0e141c;color:#eef3f8;padding:20px 22px}
+.reality-settings::backdrop{background:#000a}
+.reality-settings header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.reality-settings header small{font-size:9px;letter-spacing:2px;color:#7fb4ff}.reality-settings h2{margin:4px 0 0;font-size:18px;font-weight:500}
+.reality-settings header button{width:30px;height:30px;border-radius:50%;border:1px solid #ffffff21;background:#ffffff0d;color:#dfe7ef;display:grid;place-items:center;cursor:pointer;padding:0}.reality-settings header button svg{width:14px;height:14px}
+.reality-settings section{padding:12px 0;border-top:1px solid #ffffff12}.reality-settings h3{margin:0 0 4px;font-size:13px;font-weight:600}.reality-settings p{margin:0 0 10px;font-size:11px;color:#9fb0c2;line-height:1.45}
+.reality-settings label{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;font-size:12px;margin:8px 0}.reality-settings label b{font-weight:500;color:#7fb4ff}
+.reality-settings label input,.reality-settings label select{grid-column:1/-1;width:100%}
+.reality-settings input[type=range]{accent-color:#2f86ff}
+.reality-preset-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:4px 0 10px}.reality-preset-grid button{display:grid;gap:3px;text-align:left;padding:9px 10px;border-radius:10px;border:1px solid #ffffff1f;background:#ffffff08;color:#eef3f8;cursor:pointer}.reality-preset-grid button b{font-size:12px;font-weight:600}.reality-preset-grid button small{font-size:10px;color:#9fb0c2}.reality-preset-grid button[aria-pressed=true]{border-color:#2f86ff;background:#2f86ff26}
+.reality-custom{text-align:right;font-size:10px!important;letter-spacing:1.5px;text-transform:uppercase;color:#7fb4ff!important;margin:4px 0 0!important}
+@media(max-width:540px){.reality-preset-grid{grid-template-columns:1fr 1fr}}
+.reality-warning{margin:10px 0 0!important;padding:9px 11px;border-radius:10px;border:1px solid #f2a33a66;background:#f2a33a14;color:#ffd59a!important}
+.reality-switch [data-reality-preset=overkill][aria-pressed=true],.reality-preset-grid [data-reality-preset=overkill][aria-pressed=true]{background:#d9771f;border-color:#f2a33a;color:#fff}
+.reality-deck[data-heavy=true] .reality-status{color:#ffc57a}
+/* Experimental live car model (Model S / Model Three) */
+.tesla-live-car{height:100%;max-height:290px;width:auto;max-width:100%;object-fit:contain}
+@media(max-height:580px){.tesla-live-car{max-height:170px}}
+.ms-stage[data-surroundings=true] .tesla-live-car,.mt-vehicle[data-surroundings=true] .tesla-live-car{max-height:100%;transform:scale(.75);transform-origin:50% 100%}
+@media(max-width:1200px){.reality-switch button{padding:5px 10px;font-size:10px}.reality-status{display:none}.reality-vehicle,.reality-fuel{width:120px}}
+/* Real car switch (Model S / Model Three) */
+.tesla-live-switches{flex:0 0 auto;display:flex;gap:6px;padding:4px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff1a}
+.tesla-live-switches button{display:flex;align-items:center;gap:7px;border:0;background:transparent;color:#aeb6bf;font:500 11px 'Segoe UI Variable Display','Segoe UI',sans-serif;padding:6px 12px 6px 8px;border-radius:999px;cursor:pointer}
+.tesla-live-switches i{width:22px;height:12px;border-radius:999px;background:#ffffff2a;position:relative;transition:background .15s}.tesla-live-switches i::after{content:'';position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:#d7dde3;transition:transform .15s}
+.tesla-live-switches [aria-checked=true]{color:#fff}.tesla-live-switches [aria-checked=true] i{background:#3e8bff}.tesla-live-switches [aria-checked=true] i::after{transform:translateX(10px);background:#fff}
+/* Bottom bars: controls on the left, the mini player centred, status on the right.
+   Controls live here, not at the top, so reaching for them in fullscreen never opens the deck selector. */
+.reality-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(1000px,46%)) minmax(0,1fr);gap:16px}
+.reality-footer>div{min-width:0}
+.reality-footer-controls{display:flex;align-items:center;justify-content:flex-start!important;gap:10px}
+.reality-footer-controls .reality-switch{margin-left:0;flex-shrink:0}
+.reality-footer-end{display:flex;align-items:center;justify-content:flex-end!important;gap:16px}
+.reality-footer-end .reality-vehicle,.reality-footer-end .reality-fuel{width:auto;min-width:0}
+.tesla-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(1000px,46%)) minmax(0,1fr);gap:16px}
+.tesla-footer>div{width:auto;min-width:0}
+.tesla-footer-controls{display:flex;align-items:center;gap:10px;overflow:hidden}
+.tesla-footer-controls>.driving-menu{flex:0 0 auto;margin:0;width:auto;max-width:none}
+.mt-footer>.tesla-live-switches{flex:0 0 auto}
+@media(max-width:1500px){.tesla-footer-controls .mt-dock span,.reality-footer-end .reality-vehicle span{display:none}.tesla-live-switches button{padding:5px 8px 5px 6px;font-size:10px}.reality-footer .reality-switch button{padding:5px 9px;font-size:10px}}
+/* Time-of-day greeting when you first get into a car (src/renderer/startup.mjs) */
+.deck-greeting{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.97);z-index:1000;display:grid;justify-items:center;gap:6px;padding:18px 40px;border-radius:24px;background:#070b10e6;border:1px solid #ffffff1a;color:#f3f6f9;pointer-events:none;opacity:0;transition:opacity .5s ease,transform .5s ease;font-family:'Segoe UI Variable Display','Segoe UI',sans-serif}
+.deck-greeting.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.deck-greeting strong{font-size:clamp(26px,6vh,46px);font-weight:300;letter-spacing:.5px}.deck-greeting span{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#a9b6c3}.deck-greeting span:empty{display:none}
+@media(prefers-reduced-motion:reduce){.deck-greeting{transition:none}}
+.reality-preset-grid [data-reality-preset=overkill][aria-pressed=true] small{color:#fff1df}
+
+/* Moments overlay: drift combos, stunts, police radar, cinematic letterbox (every deck except Era). */
+.moments{position:fixed;inset:0;pointer-events:none;z-index:900;font-family:'Segoe UI',sans-serif}
+.moments[hidden]{display:none}
+.moments-banner{position:absolute;top:70px;left:50%;transform:translateX(-50%);min-width:260px;padding:12px 28px 14px;border-radius:16px;background:#06080dE6;border:1px solid #ffffff22;text-align:center;color:#fff;box-shadow:0 10px 40px #0008;animation:moment-pop .25s ease-out}
+.moments-banner strong{display:block;font-size:26px;font-weight:800;letter-spacing:2px;font-style:italic}
+.moments-banner span{display:block;font-size:15px;letter-spacing:1.5px;color:#c9d3e0;margin-top:2px;font-variant-numeric:tabular-nums}
+.moments-banner[data-kind=drift] strong{color:#ff4fa3}.moments-banner[data-kind=drift] span{font-size:22px;color:#fff;font-weight:700}
+.moments-banner[data-kind=banked] strong{color:#ffd34d}.moments-banner[data-kind=air] strong{color:#4fd8ff}.moments-banner[data-kind=stunt] strong{color:#6dffa0}
+.moments-banner:is([data-kind=wrecked],[data-kind=bailed],[data-kind=busted]) strong{color:#ff5a4f}.moments-banner[data-kind=evaded] strong{color:#6dffa0}
+.moments-angle{position:relative;width:120px;height:4px;margin:8px auto 0;border-radius:2px;background:#ffffff26}.moments-angle i{position:absolute;left:57px;top:-3px;width:6px;height:10px;border-radius:3px;background:#ff4fa3}
+@keyframes moment-pop{from{transform:translateX(-50%) scale(.85);opacity:0}}
+.moments-radar{position:absolute;top:70px;right:28px;width:190px;padding:10px;border-radius:18px;background:#06080dE6;border:1px solid #ff3b4e55;color:#fff;text-align:center}
+.moments-radar svg{width:170px;height:170px;display:block}
+.moments-radar .ring{fill:none;stroke:#ffffff22}.moments-radar .cross{stroke:#ffffff14}.moments-radar .me{fill:#fff}
+.moments-radar .units circle{fill:#ff3b4e;animation:police-dot .5s steps(2) infinite}.moments-radar .units circle:nth-child(even){animation-delay:.25s}
+.moments-radar .sweep{transform-origin:0 0;animation:radar-sweep 2.4s linear infinite}.moments-radar .sweep path{fill:#ff3b4e22}
+@keyframes radar-sweep{to{transform:rotate(360deg)}}@keyframes police-dot{50%{fill:#3b7bff}}
+.moments-heat{font-size:20px;letter-spacing:3px;color:#ffcc33;margin:4px 0}
+.moments-bars label{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:1.5px;color:#aab4c2;margin-top:4px}
+.moments-bars i{flex:1;height:5px;border-radius:3px;background:#ffffff1f;overflow:hidden}.moments-bars b{display:block;height:100%;width:0;background:#6dffa0;transition:width .2s}.moments-bars .arrest b{background:#ff5a4f}
+.moments-lights{position:absolute;inset:0;opacity:0;transition:opacity .3s}
+.moments[data-police=near] .moments-lights{opacity:1;animation:police-edge .6s steps(2) infinite}
+@keyframes police-edge{0%{box-shadow:inset 90px 0 80px -60px #ff2a3dcc,inset -90px 0 80px -60px #2a5bffcc}50%{box-shadow:inset 90px 0 80px -60px #2a5bffcc,inset -90px 0 80px -60px #ff2a3dcc}}
+.moments-letterbox i{position:absolute;left:0;right:0;height:0;background:#000;transition:height .35s ease}.moments-letterbox i:first-child{top:0}.moments-letterbox i:nth-child(2){bottom:0}
+.moments-letterbox span{position:absolute;right:40px;bottom:16px;font-size:12px;letter-spacing:4px;color:#fff;opacity:0;transition:opacity .3s}
+.moments:not([data-cinematic=""]) .moments-letterbox i{height:9vh}.moments:not([data-cinematic=""]) .moments-letterbox span{opacity:.85}
+
+/* Era deck: a cockpit matched to the car's era. Original artwork for every era.
+   Two stacked SVGs per era: .era-back (artwork, drawn once) and .era-live (needles and readouts). */
+.era-deck{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:24px;background:#07080a;color:#e6edf5;font-family:'Segoe UI',sans-serif;border:1px solid #262a31;position:relative}
+.era-header{display:flex;justify-content:space-between;align-items:center;padding:16px 36px 0;height:32px;flex-shrink:0;font-size:10px;letter-spacing:2px;color:#8b95a3}
+.era-brand{font-size:14px;font-weight:800;letter-spacing:6px;color:#e8edf3}
+.era-stage{position:relative;flex:1;min-height:0;margin:0 2%}
+.era-face{position:absolute;inset:0}.era-face[hidden]{display:none}
+.era-svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+.era-live{will-change:transform}
+.era-svg text{text-anchor:middle}
+.era-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(1000px,46%)) minmax(0,1fr);align-items:center;gap:16px;padding:6px 28px 12px;flex-shrink:0}
+.era-picker{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:2px;color:#8b95a3;text-transform:uppercase}
+.era-picker select{background:#12151a;color:#e6edf5;border:1px solid #2c323b;border-radius:10px;padding:6px 10px;font:inherit;letter-spacing:.5px;text-transform:none}
+.era-car{justify-self:end;font-size:12px;letter-spacing:1.5px;color:#a7b1bf;text-align:right}
+.era-letterbox i{position:absolute;left:0;right:0;height:0;background:#000;transition:height .35s;z-index:2}.era-letterbox i:first-child{top:0}.era-letterbox i:last-child{bottom:0}
+.era-deck:not([data-cinematic=""]) .era-letterbox i{height:12%}
+.era-deck[data-police]:not([data-police=""]) .police.on{animation:era-police .5s steps(2) infinite}
+@keyframes era-police{0%{fill:#ff2a3d}50%{fill:#2a5bff}}
+/* Chrome: 1950s-60s. Cream printed faces, serif numerals, red needle, ribbon speedometer, jewel lamps. */
+.era-deck[data-era=chrome]{background:radial-gradient(ellipse at 50% 35%,#2b2620,#0b0a08 72%)}
+.c-tick{stroke:#2e281f;stroke-width:1.2}.c-tick.half{stroke-width:2}.c-tick.major{stroke-width:3.6}.c-tick.hot{stroke:#a3241a}
+.c-num{font:700 21px Georgia,'Times New Roman',serif;fill:#28221a}.c-num.hot{fill:#a3241a}
+.c-cap{font:700 12px Georgia,serif;fill:#4d4130;letter-spacing:3px}.c-sub{font:italic 12px Georgia,serif;fill:#6a5b44;letter-spacing:1px}
+.c-rnum{font:700 19px Georgia,serif;fill:#2a2219}.c-rtick{stroke:#d9caa3;stroke-width:1.4;opacity:.75}
+.c-unit{font:italic 15px Georgia,serif;fill:#e4d9bd;letter-spacing:5px;opacity:.85}
+.c-label{font:700 10px Georgia,serif;fill:#d7ccb0;letter-spacing:2.5px;opacity:.75}
+.c-gear{font:700 30px Georgia,serif;fill:#6d6350}.c-gear.on{fill:#fff2d6;filter:drop-shadow(0 0 4px #ffcf8a)}
+.c-moment{font:italic 700 22px Georgia,serif;fill:#f4e7c5;letter-spacing:2px}
+.jewel.red{fill:#3a0b08}.jewel.red.on{fill:#ff3220;filter:drop-shadow(0 0 7px #ff3220)}
+.jewel.blue{fill:#081430}.jewel.blue.on{fill:#3f86ff;filter:drop-shadow(0 0 7px #3f86ff)}
+/* Seventies: woodgrain, black faces, white print, orange needles, lamp strip. */
+.era-deck[data-era=seventies]{background:#0e0804}
+.s-tick{stroke:#ece7da;stroke-width:1.3}.s-tick.half{stroke-width:2.2}.s-tick.major{stroke-width:4}.s-tick.hot{stroke:#ff6a2a}
+.s-num{font:600 25px 'Arial Narrow','Helvetica Neue',Arial,sans-serif;fill:#f3efe4}.s-num.hot{fill:#ff6a2a}
+.s-mini-tick{stroke:#ece7da;stroke-width:1.2}.s-mini-tick.major{stroke-width:2.4}.s-mini-tick.hot{stroke:#ff6a2a}
+.s-mini-num{font:700 11px Arial,sans-serif;fill:#ece7da}.s-mini-num.hot{fill:#ff6a2a}
+.s-cap{font:600 13px 'Arial Narrow',Arial,sans-serif;fill:#a9a294;letter-spacing:3px}.s-mcap{font:600 9px Arial,sans-serif;fill:#a9a294;letter-spacing:2px}
+.s-gear{font:700 58px 'Arial Narrow',Arial,sans-serif;fill:#ffb347;filter:drop-shadow(0 0 6px #ff8a1a88)}
+.lamp-text{font:700 14px 'Arial Narrow',Arial,sans-serif;fill:#2d2013;letter-spacing:1.5px}
+.lamp-text.on{fill:#ffb020;filter:drop-shadow(0 0 6px #ffb020)}.lamp-text.blue.on{fill:#4d8dff;filter:drop-shadow(0 0 6px #4d8dff)}.lamp-text.police.on{fill:#ff2a3d;filter:drop-shadow(0 0 6px #ff2a3d)}
+.s-moment{font:700 22px 'Arial Narrow',Arial,sans-serif;fill:#ffd9a0;letter-spacing:3px}
+/* Digital: 1980s vacuum-fluorescent display behind smoked glass. */
+.era-deck[data-era=digital]{background:#010203}
+.era-svg .bar{fill:#0a1c1a}.era-svg .bar.on{fill:#5ff8e0;filter:drop-shadow(0 0 3px #21f6d4)}.era-svg .bar.amber.on{fill:#ffd86a;filter:drop-shadow(0 0 3px #ffbf1a)}.era-svg .bar.red.on{fill:#ff5a72;filter:drop-shadow(0 0 3px #ff2a4a)}
+.seg path{fill:#0a1918}.seg path.on{fill:#8ffcff;filter:drop-shadow(0 0 5px #2ee9ff)}#era-digital-gear path.on{fill:#ff7ce9;filter:drop-shadow(0 0 5px #ff3fe0)}
+.d-silk{font:700 15px Consolas,'Courier New',monospace;fill:#b2449f;letter-spacing:4px;text-anchor:start!important;opacity:.85}
+.d-scale{font:600 12px Consolas,monospace;fill:#2a9e8f;opacity:.85}
+.d-unit{font:700 28px Consolas,'Courier New',monospace;fill:#7ff6ff;letter-spacing:4px;text-anchor:start!important;filter:drop-shadow(0 0 4px #2ee9ff)}
+.d-heat{font:700 24px Consolas,monospace;fill:#ff4d66;text-anchor:start!important;letter-spacing:6px;filter:drop-shadow(0 0 4px #ff2a4a)}
+.d-label.police{font:700 16px Consolas,monospace;letter-spacing:4px;text-anchor:start!important;fill:#2a0c14}.d-label.police.on{fill:#ff4d66}
+.d-moment{font:700 26px Consolas,'Courier New',monospace;fill:#ffd86a;letter-spacing:5px;filter:drop-shadow(0 0 5px #ffbf1a)}
+/* Nineties: black dials, orange backlit print, red lit needles, amber LCD. */
+.era-deck[data-era=nineties]{background:#0a0b0c}
+.n-tick{stroke:#ff9a3a;stroke-width:1.3}.n-tick.half{stroke-width:2}.n-tick.major{stroke-width:3.4}.n-tick.hot{stroke:#ff3b2a}
+.n-num{font:500 24px 'Segoe UI','Helvetica Neue',Arial,sans-serif;fill:#ffae5c}.n-num.hot{fill:#ff4a33}
+.n-cap{font:500 13px 'Segoe UI',Arial,sans-serif;fill:#d98a3c;letter-spacing:2px}
+.n-small{font:600 12px 'Segoe UI',Arial,sans-serif;fill:#b8722e;letter-spacing:2px;white-space:pre}.n-small.police{fill:#2e1a0c}.n-small.police.on{fill:#ff2a3d}
+.n-track{fill:none;stroke:#2a1a0a;stroke-width:7;stroke-linecap:round}.n-mini{fill:none;stroke:#ffa24a;stroke-width:7;stroke-linecap:round;filter:drop-shadow(0 0 3px #ff8a1a)}
+.n-lcd{font:600 20px Consolas,'Courier New',monospace;fill:#ffae4a;letter-spacing:2px}.n-lcd.big{font-size:60px}.n-lcd.ghost{fill:#2a1806}
+/* Modern: glass display. */
+.era-deck[data-era=modern]{background:radial-gradient(ellipse at 50% 100%,#0f1736,#05060a 70%)}
+.m-track{fill:none;stroke:#ffffff12;stroke-width:14;stroke-linecap:round}.m-fill{fill:none;stroke:url(#em-arc);stroke-width:14;stroke-linecap:round;stroke-dasharray:0 100;filter:drop-shadow(0 0 10px #7a6cff88)}
+.m-tick{stroke:#ffffff30;stroke-width:1.5}.m-tick.major{stroke:#ffffff70;stroke-width:2.5}.m-tick.hot{stroke:#ff4f9a}
+.m-scale{font:500 14px 'Segoe UI',sans-serif;fill:#8f9ab0}.m-scale.hot{fill:#ff4f9a}
+.m-card{fill:#ffffff06;stroke:#ffffff12}
+.m-speed{font:200 150px 'Segoe UI',sans-serif;fill:#f4f7ff}.m-unit{font:600 16px 'Segoe UI',sans-serif;fill:#8f9ab0;letter-spacing:6px}.m-gear{font:700 30px 'Segoe UI',sans-serif;fill:#38d6ff}
+.m-label{font:600 12px 'Segoe UI',sans-serif;fill:#8f9ab0;letter-spacing:4px;text-anchor:start!important}.m-label.police{fill:#3b2a3a;text-anchor:end!important}.m-label.police.on{fill:#ff4f9a}
+.m-bar{fill:#ffffff14}.m-barfill{fill:url(#em-arc)}.m-rpm{font:300 52px 'Segoe UI',sans-serif;fill:#e9eeff;text-anchor:start!important}
+.m-moment{font:700 24px 'Segoe UI',sans-serif;fill:#ff4f9a;letter-spacing:3px}
+.era-deck[data-moment=air] [id$=-moment],.era-deck[data-moment=stunt] [id$=-moment],.era-deck[data-moment=evaded] [id$=-moment]{animation:era-blink .9s ease-in-out infinite alternate}
+@keyframes era-blink{to{opacity:.55}}
+/* Crash cam replay on DriveDeck (the game keeps running; this plays the recorded shot slowed down). */
+.replay{position:fixed;inset:0;z-index:950;pointer-events:none;background:#000;opacity:0;transition:opacity .25s}
+.replay.on{opacity:1}.replay[hidden]{display:none}
+.replay canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.replay-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,#000a 100%)}
+.replay-bar{position:absolute;left:0;right:0;height:10vh;background:#000}.replay-bar:first-of-type{top:0}.replay-bar:last-of-type{bottom:0}
+.replay-label{position:absolute;left:40px;bottom:calc(10vh + 18px);display:flex;align-items:baseline;gap:14px;color:#fff;font-family:'Segoe UI',sans-serif;text-shadow:0 2px 10px #000}
+.replay-label b{font-size:30px;font-weight:800;font-style:italic;letter-spacing:3px}
+.replay-label span{font-size:12px;letter-spacing:4px;opacity:.8}
+.replay-label::before{content:'';width:10px;height:10px;border-radius:50%;background:#ff3b3b;align-self:center;animation:replay-rec 1s steps(2) infinite}
+@keyframes replay-rec{50%{opacity:.2}}
+/* CRASH CAM on/off and settings, in the mini player at the bottom of every deck. */
+.crash-cam-control{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;margin-left:4px}
+.crash-cam-parts{display:inline-flex;align-items:center;gap:5px}.crash-cam-control[data-collapsed=true] .crash-cam-parts{display:none}
+.deck-transport .crash-cam-arrow{width:18px;height:26px;border-radius:9px;color:#8a96a3}.deck-transport .crash-cam-arrow svg{width:13px;height:13px;transition:transform .18s}
+.deck-transport .crash-cam-arrow:hover{color:#eef3f8;background:#ffffff0d}.crash-cam-control[data-collapsed=true] .crash-cam-arrow svg{transform:rotate(180deg)}
+.deck-transport .crash-cam-pill{width:auto;height:26px;display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:13px;border:1px solid #ffffff26;background:#ffffff0d;color:#eef3f8;font:700 9px/1 'Segoe UI',sans-serif;letter-spacing:1.2px;cursor:pointer;white-space:nowrap}
+.crash-cam-pill i{width:7px;height:7px;border-radius:50%;background:#ff4f4f;box-shadow:0 0 6px #ff4f4f}
+.deck-transport .crash-cam-pill[aria-pressed=false]{color:#7d8592;background:transparent}.crash-cam-pill[aria-pressed=false] i{background:#4a4f57;box-shadow:none}
+.deck-transport .crash-cam-gear{width:26px;height:26px;border:1px solid #ffffff26;background:#ffffff0d}.deck-transport .crash-cam-gear svg{width:13px;height:13px}
+.crash-cam-settings .crash-cam-row{grid-template-columns:1fr auto}.crash-cam-settings .crash-cam-row input{grid-column:auto;width:18px;height:18px;accent-color:#2f86ff}
+.crash-cam-settings select{background:#141b25;color:#eef3f8;border:1px solid #ffffff21;border-radius:8px;padding:6px 8px;font:inherit}
+#crash-cam-render.muted{opacity:.45}
+@media (max-width:1100px){.deck-transport .crash-cam-pill{font-size:0;gap:0;padding:0 9px}}
+/* Real car in Martin's tire pressure view and We've Gone Plaid: the live car takes the illustration's place. */
+.martin-header-end,.pt-heading-end{display:flex;align-items:center;gap:14px}
+.real-car-switch button{letter-spacing:0;white-space:nowrap}
+.martin-current-car>.martin-live-car{width:100%;height:clamp(90px,42cqh,210px);object-fit:contain}
+.martin-current-car[data-live=true]>:is(svg,#martin-vehicle-empty){display:none}
+.pt-live-car{position:absolute;width:36%;height:65%;left:32%;top:12%;z-index:3;object-fit:contain;filter:drop-shadow(0 15px 18px #000)}
+.pt-launch-scene[data-live-car=true]>:is(.pt-car,#pt-car-empty){display:none}
+/* 3D map on Ultra Glass and Ultra Pure: the button sits on top of the zoom buttons. */
+:is([data-deck=ultra],[data-deck=pure]) .map-dimension{top:auto;right:14px;bottom:102px;min-width:31px;padding:8px 0;text-align:center}
+@media(min-width:1900px){:is([data-deck=ultra],[data-deck=pure]) .map-dimension{right:20px;bottom:121px;min-width:37px}}
+@media(max-width:1200px){:is([data-deck=ultra],[data-deck=pure]) .map-dimension{right:10px;bottom:83px;min-width:26px;padding:6px 0}}
+/* Ultra Pure's player is light, so the crash cam controls use its dark text. */
+[data-deck=pure] .deck-transport :is(.crash-cam-pill,.crash-cam-gear){color:#284454;border-color:#28445433;background:#2844540d}
+[data-deck=pure] .deck-transport .crash-cam-pill[aria-pressed=false]{color:#5c7480;background:transparent}
+[data-deck=pure] .deck-transport .crash-cam-arrow{color:#5c7480}
+[data-deck=pure] .deck-transport .crash-cam-arrow:hover{color:#284454;background:#2844540d}

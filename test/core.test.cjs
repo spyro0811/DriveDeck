@@ -194,7 +194,7 @@ test('Terrain batches validate materials, assemble atomically out of order and r
  const feed=new MapFeed(),base={kind:'terrain',mapId:'west',batch:1,total:2,origin:[-100,200],step:80,width:32,height:32};
  assert.equal(feed.accept(mapPacket({...base,part:1,cells:Array(256).fill(2)})),true);assert.equal(feed.snapshot().terrain,null);
  assert.equal(feed.accept(mapPacket({...base,part:0,cells:Array(768).fill(1)})),true);assert.equal(feed.snapshot().terrain.cells.length,1024);assert.equal(feed.snapshot().terrain.cells[800],2);
- assert.equal(decodeMapPacket(mapPacket({...base,part:0,cells:Array(768).fill(4)})),null);
+ assert.equal(decodeMapPacket(mapPacket({...base,part:0,cells:Array(768).fill(5)})),null);
  assert.equal(decodeMapPacket(mapPacket({...base,part:0,width:999,cells:[]})),null);
  feed.accept(mapPacket({kind:'pose',mapId:'next',position:[0,0],heading:0}));assert.equal(feed.snapshot().terrain,null);
 });

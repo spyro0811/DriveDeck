@@ -14,7 +14,7 @@ test('Simplified traffic is classified by selected configuration rather than sha
 local function car(config)return {partConfig=config,getJBeamFilename=function()return 'simple_traffic'end,getID=function()return 1 end}end
 assert(vehicleKind(car('vehicles/simple_traffic/roamer_base.pc'))=='suv');assert(vehicleKind(car('vehicles/simple_traffic/pickup_d15_farm.pc'))=='pickup');assert(vehicleKind(car('vehicles/simple_traffic/van_passenger.pc'))=='van');assert(vehicleKind(car('vehicles/simple_traffic/bastion_base.pc'))=='sedan')`);});
 test('Roadside scan exports only named narrow sidewalk and guardrail objects',()=>{const source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/roadside.lua'),'utf8');runLua(`math.atan2=math.atan;getMissionFilename=function()return 'test'end;scenetree={findClassObjects=function()return {'sidewalk','guardrail','building'}end,findObject=function(name)return {shapeName=name,getObjBox=function()return {minExtents={x=-1,y=-5,z=0},maxExtents={x=1,y=5,z=.2}}end,getScale=function()return{x=1,y=1,z=1}end,getTransform=function()return {getColumn=function(self,i)return ({[0]={x=1,y=0,z=0},[1]={x=0,y=1,z=0},[2]={x=0,y=0,z=1},[3]={x=5,y=20,z=0}})[i]end}end}end};local module=(function() ${source} end)();local objects=module.sample({x=0,y=0,z=0},0,1);assert(#objects==2 and objects[1].width==2 and objects[1].length==10)`);});
-test('Side camera follows main auto exposure and manual exposure without changing the main view',()=>{const source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/camera.lua'),'utf8'),block=source.slice(source.indexOf(" local main=RenderViewManagerInstance:getView('main')"),source.indexOf(' local forward=player:getDirectionVector()'));runLua(`local view={};local main={currentExposure=.025};local exposure={autoExposure=true};RenderViewManagerInstance={getView=function()return main end};scenetree={findObject=function()return exposure end};local function sync() ${block} end;sync();assert(view.currentExposure==.025 and view.useManualEV==false);exposure.autoExposure=false;exposure.manualEV=1.3;sync();assert(view.useManualEV and view.manualEV==1.3 and main.currentExposure==.025)`);});
+test('Side camera follows main auto exposure and manual exposure without changing the main view',()=>{const source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/camera.lua'),'utf8'),block=source.slice(source.indexOf('local function copyExposure('),source.indexOf('local function chaseMatrix('));runLua(`local view={};local main={currentExposure=.025};local exposure={autoExposure=true};RenderViewManagerInstance={getView=function()return main end};scenetree={findObject=function()return exposure end};${block} local function sync() copyExposure(view) end;sync();assert(view.currentExposure==.025 and view.useManualEV==false);exposure.autoExposure=false;exposure.manualEV=1.3;sync();assert(view.useManualEV and view.manualEV==1.3 and main.currentExposure==.025)`);});
 
 test('Road lanes avoid inferred extra lanes and preserve explicit road lane counts',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/map.lua'),'utf8'),block=source.slice(source.indexOf('local function nearbyLanes('),source.indexOf('local function sendSurroundings('));
@@ -104,7 +104,10 @@ test('vehicle Lua reads the real driveModes controller API and changes mode with
     module.fillStruct(o,.04)
     assert(o.magic.value=='DDK2' and o.version==2)
     assert(o.vehicleId.value=='vivace' and o.modeKey.value=='comfort' and o.modeLabel.value=='COMFORT')
-    assert(o.rpm==1210 and o.gear==3 and o.lights==32)
+    assert(o.rpm==1210 and o.gear==3 and o.lights==32+16777216,'left signal plus the steering-present flag')
+    electrics.values.signal_L=nil;electrics.values.steering_input=-.5;module.fillStruct(o,.04)
+    assert(o.lights==16777216+((-63)%256)*65536,'steering -0.5 packs as signed byte -63 in bits 16-23')
+    electrics.values.steering_input=nil
     activeMode='sport';module.fillStruct(o,.04)
     assert(o.modeLabel.value=='SPORT' and o.modeColor.value=='#8F0101')
     assert(module.getPort()==4444 and module.getMaxUpdateRate()==30)
@@ -295,4 +298,41 @@ test('Mission status never triggers BeamNG extension auto-loading or module meta
  rawset(_G,'gameplay_freeformDelivery_freeformDelivery',{isActive=function()return true end});assert(module.isActive());rawset(_G,'gameplay_freeformDelivery_freeformDelivery',nil);
  rawset(_G,'scenario_scenarios',{getScenario=function()return{state='running'}end});assert(module.isActive());rawset(_G,'scenario_scenarios',nil);
  rawset(_G,'career_modules_delivery_general',setmetatable({}, {__index=function()loads=loads+1;error('Unwanted getter load')end}));assert(not module.isActive() and loads==0)`);
+});
+test('Snow and ice are told apart from rock, grass and plain roads',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/map.lua'),'utf8').replace(/\r/g,'');
+ const start=source.indexOf('local function terrainClass'),end=source.indexOf('local function visibleSurface');assert.ok(start>0&&end>start);
+ runLua(source.slice(start,end)+`
+  for name,want in pairs({snow=4,SNOW=4,snow_packed=4,snowbank=4,ice=4,m_snow_road=4,rocks_desert_ca_snow=4,m_sm_asphalt_01_ice=4,['ice-55b18e31']=4,
+   office_floor=0,police=0,asphalt_old=3,groundmodel_asphalt1=3,concrete=3,Rock_cliff=3,gravel_wet=3,grass2=1,forest_floor=1,dirt_rocky=2,mud=2})do
+   local got=terrainClass(name,'snowy_mountain');assert(got==want,name..' was '..tostring(got))end`);
+});
+test('The map feed accepts snow and still refuses unknown surfaces',()=>{
+ const {MapFeed}=require('../src/lib/map-feed.cjs'),feed=new MapFeed();
+ const packet=cells=>Buffer.from('DDM1'+JSON.stringify({kind:'terrain',mapId:'snowy',batch:1,part:0,total:1,origin:[0,0],step:60,width:2,height:2,cells}));
+ assert.equal(feed.accept(packet([0,1,4,5])),false);assert.equal(feed.accept(packet([4,4,1,3])),true);assert.deepEqual(feed.state.terrain.cells,[4,4,1,3]);
+});
+test('A quick coarse ground scan is followed by a finer one that remembers distant pavement',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../beamng/drivedeck/lua/ge/extensions/drivedeck/map.lua'),'utf8');
+ runLua(`
+  captured={};math.atan2=math.atan;local frameRays=0
+  package.preload.socket=function()return{udp=function()return{settimeout=function()end,sendto=function()end,close=function()end}end}end
+  jsonEncode=function(value)captured[#captured+1]=value;return 'payload'end;setExtensionUnloadMode=function()end
+  vec3=function(x,y,z)return{x=x,y=y,z=z}end
+  core_terrain={getTerrainHeight=function()return 10 end,getTerrain=function()return{getMaterialIdxWs=function()return 0 end,getMaterialName=function()return 'snow'end}end}
+  castRay=function(a)frameRays=frameRays+1;return{materialName=a.x>1200 and 'concrete' or 'snow'}end
+  be={getPlayerVehicle=function()return{getPosition=function()return{x=0,y=0}end,getDirectionVector=function()return{x=0,y=1}end}end}
+  scenetree={findClassObjects=function()return{}end};map={getMap=function()return{nodes={}}end};getMissionFilename=function()return '/levels/test/main.level.json'end
+  local m=(function() ${source} end)();m.onExtensionLoaded()
+  for i=1,2200 do frameRays=0;m.onUpdate(.001,.001,.001);assert(frameRays<=8,'Raycast budget exceeded')end
+  local coarse,fine,cells=0,0,{};for _,p in ipairs(captured)do if p.kind=='terrain'then if p.step==60 then assert(fine==0,'coarse comes first');coarse=coarse+1 else
+   assert(p.step==30 and p.width==256 and p.total==86);fine=fine+1;for i,v in ipairs(p.cells)do cells[p.part*768+i]=v end end end end
+  assert(coarse==22 and fine==86,coarse..' '..fine);assert(#cells==65536)
+  assert(cells[128*256+129]==4,'snow nearby');assert(cells[128*256+128+45]==3,'pavement seen from afar by the coarse scan stays');assert(cells[1]==4)
+  m.onExtensionUnloaded()`);
+});
+test('An unchanged ground scan is not passed on again',()=>{
+ const {MapFeed}=require('../src/lib/map-feed.cjs'),feed=new MapFeed();let updates=0;feed.on('update',u=>{if(u.terrain)updates++;});
+ const send=(batch,cells)=>assert.equal(feed.accept(Buffer.from('DDM1'+JSON.stringify({kind:'terrain',mapId:'snowy',batch,part:0,total:1,origin:[0,0],step:30,width:2,height:2,cells}))),true);
+ send(1,[4,4,1,3]);const first=feed.state.terrain;send(2,[4,4,1,3]);assert.equal(feed.state.terrain,first);assert.equal(updates,1);send(3,[4,4,1,1]);assert.equal(updates,2);
 });

@@ -1,4 +1,13 @@
-export function projectTraffic([x,y,z],w,h){const pitch=.19,forward=y+12,up=z-4,depth=forward*Math.cos(pitch)-up*Math.sin(pitch),f=Math.min(w*1.35,h*1.45);if(depth<1)return null;return {x:w*.5+x*f/depth,y:h*.48-(forward*Math.sin(pitch)+up*Math.cos(pitch))*f/depth,depth};}
+// Every scene module projects through this one camera. The default is the
+// Model S / Model Three driving view; Reality View swaps in the live game camera
+// for the duration of one overlay draw.
+// focal (CSS px) pins the focal length, to line up with a real game camera.
+const cameraFrom=({back=12,height=4,pitch=.19,horizon=.48,zoom=1,focal=null}={})=>({back,height,horizon,zoom,focal,sin:Math.sin(pitch),cos:Math.cos(pitch)});
+const focalLength=(w,h)=>camera.focal??Math.min(w*1.35,h*1.45)*camera.zoom;
+const DEFAULT_CAMERA=cameraFrom();
+let camera=DEFAULT_CAMERA;
+export function withTrafficCamera(options,draw){const previous=camera;camera=options?cameraFrom(options):DEFAULT_CAMERA;try{return draw();}finally{camera=previous;}}
+export function projectTraffic([x,y,z],w,h){const {sin,cos}=camera,forward=y+camera.back,up=z-camera.height,depth=forward*cos-up*sin,f=focalLength(w,h);if(depth<1)return null;return {x:w*.5+x*f/depth,y:h*camera.horizon-(forward*sin+up*cos)*f/depth,depth};}
 const face=(points,color)=>({points,color});
 function box(x,y,z,w,l,h,colors){const p=[[x-w/2,y-l/2,z],[x+w/2,y-l/2,z],[x+w/2,y+l/2,z],[x-w/2,y+l/2,z],[x-w/2,y-l/2,z+h],[x+w/2,y-l/2,z+h],[x+w/2,y+l/2,z+h],[x-w/2,y+l/2,z+h]];return [[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]].map((indices,i)=>face(indices.map(n=>p[n]),colors[i%colors.length]));}
 function sedanBody(colors){const ring=[[-.65,-2.2],[.65,-2.2],[.9,-1.85],[.93,1.5],[.7,2.2],[-.7,2.2],[-.93,1.5],[-.9,-1.85]],faces=[];for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length];faces.push(face([[...a,.3],[...b,.3],[b[0]*.95,b[1]*.98,.85],[a[0]*.95,a[1]*.98,.85]],colors[i%4]));}faces.push(face(ring.map(p=>[p[0]*.95,p[1]*.98,.85]),colors[4]));return faces;}

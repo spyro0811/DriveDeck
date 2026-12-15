@@ -11,6 +11,30 @@ Click the **play icon** to take a demo drive. Demo vehicle data, sample roads, a
 
 Select decks from the top-left menu or Design. **Match Vivace automatically** optionally selects the replica when the companion reports a Vivace. Apple-inspired styling is original; DriveDeck does not include Apple software, Apple Maps, or a CarPlay connection.
 
+## Reality View
+
+**Reality View** shows the world around your car from a GTA-style chase camera above and behind the car, rendered live by BeamNG. The game renders the view only on the frames it sends, at the deck's shape, and slows it down automatically when the game drops below 45 FPS.
+
+Pick a performance preset at the top of the deck: **Performance** (8 FPS, low), **Balanced** (12 FPS), **Quality** (20 FPS, high), **Max** (30 FPS, ultra with shadows) or **Overkill** (60 FPS, for powerful PCs). The settings button has frame rate (5–60) and quality sliders for your own mix.
+
+With an in-game route, chevrons float over the road at the next turn and the line in front of your car is blue. Without a route the line is gray. The line bends as you turn the wheel, even when stopped. Reality View needs the updated companion: install it from **Connect** with BeamNG fully closed. It is desktop-only; the phone and web demo do not list it.
+
+**Live car model (experimental):** in Model S and Model Three, the **Real car** switch replaces the car illustration with your actual car, rendered alone by BeamNG from behind. The illustration returns whenever frames stop. It does the same in Martin's tire pressure view and Plaid Track's *We've gone plaid!* view. Real car is PC only.
+
+## Era deck and cinematic moments
+
+The **Era** deck shows a cockpit from your car's era: 1950s–60s chrome with a ribbon speedometer, 1970s woodgrain with round gauges, 1980s digital with seven-segment numbers and a bar-graph tach, 1990s–2000s dials with an orange glow, or a modern glass display. **Auto** matches the era to the model years BeamNG lists for the car you're driving; the **Era** menu at the bottom picks one yourself. Every era shows drifts, jumps and police chases in its own style. The artwork is original.
+
+**Crash cam:** big crashes (into walls, objects or other cars) and big jumps get a cinematic shot, a camera beside the wreck or a low camera looking up at the car in the air. If a building or anything else gets between the camera and the car, the camera moves to a spot that can see it. The **CRASH CAM** button in the player at the bottom of every deck turns it on and off; the arrow next to it tucks the controls away. The settings button next to it chooses where it plays, crash and jump shots, and the frame rate and quality of the live view. **Settings → Cinematic moments → Crash cam plays** chooses where the shot plays:
+
+- **On DriveDeck** (default): the game keeps your camera and runs normally. BeamNG renders the shot from its own camera and DriveDeck shows it live over the deck.
+- **In the game:** the game slows down and its camera cuts to the shot, then hands back. This only happens in free roam, never in replays, missions or the free camera. It replaces BeamNG's own crash camera while it's on.
+- **Both.**
+
+Separate switches turn crash and jump shots on or off. **Drift, stunt and police overlays** show drift combos with a multiplier, jump scores with a landing grade, and a police radar with heat level and evade/arrest bars on every deck.
+
+All of this needs the updated companion: install it from **Connect** with BeamNG fully closed. Era also works on the phone dashboard. Crash cam shots play on the PC only; the phone has the controls.
+
 ## Deck library and mini player
 
 **G-T-Atlas** is inspired by the GTA VI minimap, with pink gauges, a 3D road map, a black-and-white position marker, saved light/dark modes, and up to 8× zoom. Its background stays uniformly light or dark without terrain. Navigation routes are blue, turning pink during detected missions and deliveries. Install the updated companion with BeamNG fully closed to enable mission status. Its NEW tag and first placement disappear after you open the deck.
@@ -103,9 +127,9 @@ Version 0.10 adds **Luce**, a separate three-dial analog deck based on the suppl
 
 Version 0.11 adds **Civetta**, a Scintilla-style digital cluster with a central 0–10 tachometer, orange border, patterned side panels, live speed/gear/fuel and drive-mode colors. It follows actual street/Strada, Sport, track/Corse, Drift and Off modes, plus Velocità/Race. The Display menu follows the mode automatically or keeps Vehicle info, estimated G force, or tire pressure selected. Tire pressure and any unavailable oil/ambient readings show dashes; no tire pressure or range is invented. Shared mini player supports visualizer. Existing companion requires no reload.
 
-Version 0.12 adds an optional **3D perspective** to Atlas. Use its 3D/2D map button or Design → Live map → Atlas view. It projects the same live roads, navigation and heading, and raises actual building footprints with a small schematic height (real heights/elevations are not supplied). The mode follows dark/light appearance and saved zoom/heading settings. Other map decks remain overhead. Atlas keeps RPM as the main right reading and fits N/R/D plus coolant inside the ring in both views.
+Version 0.12 adds an optional **3D perspective** to Atlas. Use its 3D/2D map button or Design → Live map → Map view; Ultra Glass and Ultra Pure have the same button and share the choice. It projects the same live roads, navigation and heading, and raises actual building footprints with a small schematic height (real heights/elevations are not supplied). The mode follows dark/light appearance and saved zoom/heading settings. Atlas keeps RPM as the main right reading and fits N/R/D plus coolant inside the ring in both views.
 
-Version 0.13 uses a black dark-map background. The updated companion optionally samples real terrain materials in a 96×96 grid at 80m spacing, with 96 lookups per frame. Grass/forest becomes muted green, sand/bare soil/canyon rock brown, and asphalt/concrete gray; unknown areas remain black. These are surface classes, not industrial zoning; terrain hidden under meshes can differ from the visible surface. Terrain batches assemble atomically and recover after packet loss. The layer works in overhead and perspective maps. Reload the updated companion once to enable it.
+Version 0.13 uses a black dark-map background. The updated companion optionally samples real terrain materials in a 96×96 grid at 80m spacing, with 96 lookups per frame. Grass/forest becomes muted green, sand/bare soil/canyon rock brown, and asphalt/concrete gray, snow and ice white; unknown areas remain black. These are surface classes, not industrial zoning; terrain hidden under meshes can differ from the visible surface. Terrain batches assemble atomically and recover after packet loss. The layer works in overhead and perspective maps. Reload the updated companion once to enable it.
 
 Version 0.15 map update: install/reload the companion for reported building heights and visible-surface sampling near the car. Whole-block bounds and footprints crossing road centerlines are omitted conservatively. Unknown terrain is neutral charcoal; areas outside the sampled region remain black. Surface naming and source meshes still limit accuracy.
 

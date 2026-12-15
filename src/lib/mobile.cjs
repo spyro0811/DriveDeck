@@ -2,7 +2,7 @@ const {MobileMap}=require('./mobile-map.cjs');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const MIME={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.otf':'font/otf'};
 class MobileServer {
-  constructor({root,snapshot,map,preview,drivingView,lyrics}){Object.assign(this,{root,snapshot,map,preview,drivingView,lyrics});this.server=null;this.token=null;this.pairCode=null;this.pairAttempts=[];this.mapSync=new MobileMap();}
+  constructor({root,snapshot,map,preview,drivingView,crashCam,lyrics}){Object.assign(this,{root,snapshot,map,preview,drivingView,crashCam,lyrics});this.server=null;this.token=null;this.pairCode=null;this.pairAttempts=[];this.mapSync=new MobileMap();}
   sceneDeck(){return this.token&&Date.now()-(this.viewAt||0)<1500?this.viewDeck:null;}
   status(){const port=this.server?.address()?.port;const addresses=[...new Set(Object.entries(os.networkInterfaces()).sort(([a],[b])=>Number(/virtual|vmware|vbox|vethernet|wsl|vpn|tailscale/i.test(a))-Number(/virtual|vmware|vbox|vethernet|wsl|vpn|tailscale/i.test(b))).flatMap(([,entries])=>(entries||[]).filter(a=>a&&a.family==='IPv4'&&!a.internal).map(a=>a.address)))];return {running:!!port&&!!this.token,links:port&&this.token?addresses.map(ip=>`http://${ip}:${port}/#${this.token}`):[],port:port||null,pairingCode:port?this.pairCode:null};}
   newSession(){this.viewDeck=null;this.viewAt=0;this.token=crypto.randomBytes(24).toString('hex');this.pairCode=crypto.randomBytes(4).toString('hex').toUpperCase();this.pairAttempts=[];}
@@ -16,7 +16,7 @@ class MobileServer {
     let body='';for await(const chunk of req){body+=chunk;if(body.length>128){res.writeHead(413);return res.end();}}
     let code;try{code=JSON.parse(body).code;}catch{res.writeHead(400);return res.end();}if(!this.token||typeof code!=='string'||code.replace(/[- ]/g,'').toUpperCase()!==this.pairCode){res.writeHead(401);return res.end();}res.setHeader('Content-Type','application/json');res.end(JSON.stringify({token:this.token}));
   }
-  async request(req,res){res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob: data:; frame-ancestors 'none'");const url=new URL(req.url,'http://localhost');if(url.pathname==='/api/pair'&&req.method==='POST')return this.pair(req,res);if(url.pathname==='/api/driving-view'&&req.method==='POST')return this.changeDrivingView(req,res);if(req.method!=='GET'){res.writeHead(405);return res.end();}if(url.pathname.startsWith('/api/')){if(!this.token){res.writeHead(503);res.end();return;}if(req.headers.authorization!==`Bearer ${this.token}`){res.writeHead(401);return res.end();}const sessionToken=this.token;let value;if(url.pathname==='/api/state'){
+  async request(req,res){res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob: data:; frame-ancestors 'none'");const url=new URL(req.url,'http://localhost');if(url.pathname==='/api/pair'&&req.method==='POST')return this.pair(req,res);if(url.pathname==='/api/driving-view'&&req.method==='POST')return this.changeDrivingView(req,res);if(url.pathname==='/api/crash-cam'&&req.method==='POST')return this.changeCrashCam(req,res);if(req.method!=='GET'){res.writeHead(405);return res.end();}if(url.pathname.startsWith('/api/')){if(!this.token){res.writeHead(503);res.end();return;}if(req.headers.authorization!==`Bearer ${this.token}`){res.writeHead(401);return res.end();}const sessionToken=this.token;let value;if(url.pathname==='/api/state'){
       const deck=url.searchParams.get('deck');
       this.viewDeck=['model-s','model-three'].includes(deck)||(deck==='modular'&&url.searchParams.get('surroundings')==='1')?deck:null;this.viewAt=Date.now();
       value={...this.snapshot(deck),mapPose:this.mapSync.update(this.map())};
@@ -39,6 +39,24 @@ class MobileServer {
     const result=await this.drivingView?.(mode,options);if(!result?.ok){res.writeHead(503);return res.end();}
     res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,mode}));
   }
+  // Crash cam settings from the phone: only these keys, each checked.
+  async changeCrashCam(req,res){
+    if(!this.token){res.writeHead(503);return res.end();}
+    if(req.headers.authorization!==`Bearer ${this.token}`){res.writeHead(401);return res.end();}
+    if(req.headers['content-type']!=='application/json'||(req.headers.origin&&req.headers.origin!==`http://${req.headers.host}`)){res.writeHead(403);return res.end();}
+    const session=this.token;let body='';for await(const chunk of req){body+=chunk;if(body.length>256){res.writeHead(413);return res.end();}}
+    const patch=crashCamPatch(body);if(!patch||session!==this.token){res.writeHead(400);return res.end();}
+    const result=await this.crashCam?.(patch);if(!result?.ok){res.writeHead(503);return res.end();}
+    res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true}));
+  }
+}
+const CRASH_CAM_KEYS={crashCam:v=>typeof v==='boolean',cinematicCrashes:v=>typeof v==='boolean',cinematicJumps:v=>typeof v==='boolean',
+  cinematicTarget:v=>['app','game','both'].includes(v),cinematicQuality:v=>['low','balanced','high','ultra','max'].includes(v),cinematicFps:v=>Number.isInteger(v)&&v>=10&&v<=60};
+function crashCamPatch(body){
+  let payload;try{payload=JSON.parse(body);}catch{return null;}
+  if(!payload||typeof payload!=='object'||Array.isArray(payload))return null;
+  const keys=Object.keys(payload);if(!keys.length||keys.some(k=>!Object.hasOwn(CRASH_CAM_KEYS,k)||!CRASH_CAM_KEYS[k](payload[k])))return null;
+  return Object.fromEntries(keys.map(k=>[k,payload[k]]));
 }
 module.exports={MobileServer};
 

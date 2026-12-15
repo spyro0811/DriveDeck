@@ -10,6 +10,16 @@ assert.equal(await js("qaView.ids['deck-media'].parentElement.id"),'model-three-
 assert.equal(await js("qaView.ids['mt-image'].naturalWidth>0"),true);
 assert.equal(await js("qaView.ids['mt-zoom-in']===document.elementFromPoint(...(()=>{const r=qaView.ids['mt-zoom-in'].getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})())"),true);
 assert.equal(await js("!!qaView.ids['deck-lyric']"),false);
+// The Real car label stays readable on its footer, switched on or off (WCAG contrast, 4.5:1).
+for(const [deck,id] of [['model-s','ms'],['model-three','mt']])for(const on of [true,false]){
+ await js(`qaState.settings.deck='${deck}';qaState.settings.liveCarModel=${on};qaRender()`);await new Promise(r=>setTimeout(r,250));
+ const ratio=await js(`(()=>{const rgba=c=>{const n=c.match(/[\\d.]+/g).map(Number);return [n[0],n[1],n[2],n[3]??1]};const b=qaView.ids['${id}-live-switches'].querySelector('button');
+  const layers=[];for(let e=b;e;e=e.parentElement)layers.unshift(rgba(getComputedStyle(e).backgroundColor));
+  const over=(top,under)=>[0,1,2].map(k=>top[k]*top[3]+under[k]*(1-top[3]));const bg=layers.reduce((under,top)=>over(top,under),[0,0,0]),fg=over(rgba(getComputedStyle(b).color),bg);
+  const lum=c=>c.map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);const [hi,lo]=[lum(bg),lum(fg)].sort((a,b)=>b-a);return (hi+.05)/(lo+.05)})()`);
+ console.log(`Real car label, ${deck} ${on?'on':'off'}: contrast ${ratio.toFixed(1)}`);assert.ok(ratio>=4.5,`Real car label on ${deck} is hard to read: ${ratio.toFixed(2)}`);
+}
+await js("delete qaState.settings.liveCarModel;qaRender()");
 for(const deck of ['model-s','model-three']){win.setContentSize(1000,520);await js(`qaState.settings.deck='${deck}';qaRender()`);await shot(deck+'-compact');const overflow=await js("[...qaView.root.querySelectorAll('#'+qaState.settings.deck+'-deck .tesla-footer, #'+qaState.settings.deck+'-deck .mt-footer, #'+qaState.settings.deck+'-deck .tesla-gears')].some(e=>{const r=e.getBoundingClientRect();return r.bottom>innerHeight+1||r.right>innerWidth+1})");assert.equal(overflow,false);}
 await js("qaState.data.connected=false;qaRender()");assert.equal(await js("qaView.ids['mt-speed'].textContent"),'—');assert.equal(await js("qaView.ids['mt-image'].hidden"),true);assert.deepEqual(errors,[]);console.log('PASS Model S driving / P / N with brake; Model Three live model preview, map hit targets, media, disconnect, and Edge + compact bounds.');app.quit();}).catch(e=>{console.error(e);app.exit(1)});
 

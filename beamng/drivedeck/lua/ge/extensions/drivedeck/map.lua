@@ -3,6 +3,14 @@
 -- Read-only: no vehicle control, teleporting, or navigation changes.
 local M = {}
 local udp = nil
+-- The live renders (Reality View, Real car, the crash cam) live in the camera extension, which turn signals
+-- would otherwise load. The crash cam lease has its own expiry: it runs on every deck, not just the scene decks.
+local function cameraWanted(c,now)
+  if type(c)~='table' then return false end
+  if (type(c.chase)=='table' or type(c.car)=='table') and type(c.expiresAt)=='number' and c.expiresAt>now then return true end
+  return type(c.cine)=='table' and type(c.cine.expiresAt)=='number' and c.cine.expiresAt>now
+end
+-- end cameraWanted
 local sceneMode,sceneTimer='off',1
 local sceneRange=120
 local PORT = 4444 -- Match drivedeck_cluster_v2.lua and the desktop app.
@@ -15,7 +23,6 @@ local roadRadius = 6000
 local buildingNames, buildingIndex, buildingCenter = nil, 1, nil
 local buildingCandidates, buildingQueue, buildingQueueIndex = {}, {}, 1
 local buildingBatch, buildingTimer = 0, 0
-
 local function isBuilding(shape)
   local name = (shape or ''):lower():match('([^/]+)$') or ''
   for _, token in ipairs({'wall', 'roof', 'door', 'window', 'fence', 'stair', 'sign', 'bridge', 'chimney', 'tank', 'cityblock', 'city_block', 'buildingblock', 'building_block', 'ground', 'terrain'}) do
@@ -91,8 +98,13 @@ end
 -- Actual terrain layer samples; bounded work and independent recoverable chunks.
 local terrainScan, terrainCenter, terrainQueue, terrainQueueIndex = nil, nil, {}, 1
 local terrainTimer, terrainBatch, terrainMapId, terrainRepeatTimer = 30, 0, nil, 0
+-- A quick 60 m scan first, then the same area in 30 m squares, within the same work per frame.
+-- terrainPaved remembers pavement found by raycast, for squares too far away to raycast in the fine scan.
+local terrainLevel, terrainPaved = 0, {}
 local function terrainClass(name, mapId)
   name = (name or ''):lower()
+  -- Snow first: a snowed-over road or rock looks white. 'ice' only as a whole word (not 'office').
+  if name:find('snow', 1, true) or ('_'..name:gsub('%A+', '_')..'_'):find('_ice_', 1, true) then return 4 end
   for _, token in ipairs({'asphalt', 'concrete', 'pavement', 'paved', 'cobble', 'sidewalk', 'parking', 'tarmac'}) do if name:find(token, 1, true) then return 3 end end
   for _, token in ipairs({'grass', 'forest', 'meadow'}) do if name:find(token, 1, true) then return 1 end end
   for _, token in ipairs({'sand', 'dirt', 'desert', 'canyon', 'redrock', 'clay', 'mud'}) do if name:find(token, 1, true) then return 2 end end
@@ -118,15 +130,16 @@ local function visibleSurface(pos, mapId, fallbackZ)
 end
 local function stepTerrain(position, mapId, dt)
   terrainTimer = terrainTimer + dt
-  if terrainMapId ~= mapId then terrainScan = nil; terrainCenter = nil; terrainQueue = {}; terrainMapId = mapId; terrainTimer = 30 end
+  if terrainMapId ~= mapId then terrainScan = nil; terrainCenter = nil; terrainQueue = {}; terrainMapId = mapId; terrainTimer = 30; terrainLevel = 0; terrainPaved = {} end
   local moved = not terrainCenter or math.abs(position.x-terrainCenter.x)>600 or math.abs(position.y-terrainCenter.y)>600
-  if not terrainScan and (moved or terrainTimer>20) then
+  if not terrainScan and (moved or terrainLevel==1 or terrainTimer>(terrainLevel==2 and 60 or 20)) then
     terrainTimer = 0; terrainCenter = {x=position.x,y=position.y}
     local ok, terrain = pcall(function() return core_terrain and core_terrain.getTerrain and core_terrain.getTerrain() end)
     if ok and terrain then
-      local step, size = 60, 128
+      local fine = terrainLevel>0
+      local step, size = fine and 30 or 60, fine and 256 or 128
       local hasBounds,bounds=pcall(function()return terrain:getWorldBox()end)
-      terrainScan = {object=terrain,bounds=hasBounds and bounds or nil,index=1,cache={},cells={},width=size,height=size,step=step,origin={math.floor(position.x/step)*step-size/2*step,math.floor(position.y/step)*step-size/2*step}}
+      terrainScan = {object=terrain,reach=fine and 900 or 1800,bounds=hasBounds and bounds or nil,index=1,cache={},cells={},width=size,height=size,step=step,origin={math.floor(position.x/step)*step-size/2*step,math.floor(position.y/step)*step-size/2*step}}
     end
   end
   if not terrainScan then return end
@@ -143,7 +156,11 @@ local function stepTerrain(position, mapId, dt)
       if inside then local idx=scan.object:getMaterialIdxWs(pos);if scan.cache[idx]==nil then scan.cache[idx]=terrainClass(scan.object:getMaterialName(idx),mapId) end;category=scan.cache[idx] end
       -- Raycast only the nearby visible surface, with a strict per-frame budget.
       local dx,dy=pos.x-position.x,pos.y-position.y
-      if castRay and dx*dx+dy*dy<1800*1800 then rays=rays+1;local surface=visibleSurface(pos,mapId,position.z);if surface~=0 then category=surface end end
+      local paved=math.floor(pos.x/60)..':'..math.floor(pos.y/60)
+      if castRay and dx*dx+dy*dy<scan.reach*scan.reach then rays=rays+1;local surface=visibleSurface(pos,mapId,position.z)
+        if surface==3 and category~=3 then terrainPaved[paved]=true end
+        if surface~=0 then category=surface end
+      elseif terrainPaved[paved] then category=3 end
       return category
     end)
     scan.cells[scan.index]=ok and category or 0;scan.index=scan.index+1
@@ -155,7 +172,7 @@ local function stepTerrain(position, mapId, dt)
     local cells={};for i=part*768+1,math.min((part+1)*768,#scan.cells) do cells[#cells+1]=scan.cells[i] end
     terrainQueue[#terrainQueue+1]={kind='terrain',mapId=mapId,batch=terrainBatch,part=part,total=total,origin=scan.origin,width=scan.width,height=scan.height,step=scan.step,cells=cells}
   end
-  terrainScan=nil
+  terrainLevel=scan.reach==900 and 2 or 1;terrainScan=nil
 end
 
 local function send(data)
@@ -247,6 +264,7 @@ local function sendSurroundings(player,position,direction)
     udp:sendto('DDS1'..jsonEncode({vehicleId=player:getJBeamFilename(),vehicles={},signals={},signs={},roadside={},pavement={},lanes=ok and lanes or nil}),'127.0.0.1',PORT);return
   end
   local vehicles,signals,signs={},{},{}
+  pcall(function()
   for _,other in ipairs(getAllVehiclesByType()) do
     pcall(function()
     if other:getID()~=player:getID() then
@@ -256,6 +274,8 @@ local function sendSurroundings(player,position,direction)
     end)
   end
   table.sort(vehicles,function(a,b)return a.x*a.x+a.y*a.y<b.x*b.x+b.y*b.y end);while #vehicles>32 do table.remove(vehicles) end
+  end)
+  pcall(function()
   if core_trafficSignals and core_trafficSignals.getSignals then
     for _,signal in pairs(core_trafficSignals.getSignals()) do pcall(function()
       if signal.pos and signal.active and signal.getState and signal.dir then
@@ -276,6 +296,7 @@ local function sendSurroundings(player,position,direction)
       end
     end) end
   end
+  end)
   local signalOk,physicalSignals=pcall(function()return require('ge/extensions/drivedeck/signals').sample(position,fx,fy)end)
   if signalOk then signals=physicalSignals end
   local extraOk,extra=pcall(function()return require('ge/extensions/drivedeck/signs').sample(position,fx,fy)end);if extraOk then for _,sign in ipairs(extra)do local duplicate=false;for _,old in ipairs(signs)do if old.kind==sign.kind and(old.x-sign.x)^2+(old.y-sign.y)^2<1 then duplicate=true;break end end;if not duplicate then signs[#signs+1]=sign end end end
@@ -295,9 +316,9 @@ local function sendSurroundings(player,position,direction)
     end
   end
   -- Spread a dense mesh over frames instead of flooding the UDP receive buffer.
-  for n=1,2 do local chunk=barrierQueue[barrierQueueIndex];if not chunk then break end;udp:sendto('DDB1'..jsonEncode(chunk),'127.0.0.1',PORT);barrierQueueIndex=barrierQueueIndex+1 end
+  pcall(function()for n=1,2 do local chunk=barrierQueue[barrierQueueIndex];if not chunk then break end;udp:sendto('DDB1'..jsonEncode(chunk),'127.0.0.1',PORT);barrierQueueIndex=barrierQueueIndex+1 end end)
   if barrierQueueIndex>#barrierQueue then barrierQueue={};barrierQueueIndex=1 end
-  udp:sendto('DDS1'..jsonEncode({origin={x=position.x,y=position.y,heading=math.deg(math.atan2(fx,fy))},vehicleId=player:getJBeamFilename(),vehicles=vehicles,signals=signals,signs=signs,environment=environment,highway=highwayOk and highway or nil,lanes=laneOk and lanes or nil,roadside=roadsideOk and roadside or nil,pavement=pavementOk and pavement or nil}),'127.0.0.1',PORT)
+  pcall(function()udp:sendto('DDS1'..jsonEncode({origin={x=position.x,y=position.y,heading=math.deg(math.atan2(fx,fy))},vehicleId=player:getJBeamFilename(),vehicles=vehicles,signals=signals,signs=signs,environment=environment,highway=highwayOk and highway or nil,lanes=laneOk and lanes or nil,roadside=roadsideOk and roadside or nil,pavement=pavementOk and pavement or nil}),'127.0.0.1',PORT)end)
 end
 
 local function buildRoads(graph, position, mapId, levelName)
@@ -355,8 +376,9 @@ local function onUpdate(dtReal, dtSim, dtRaw)
   poseTimer = poseTimer + dt; routeTimer = routeTimer + dt; roadTimer = roadTimer + dt; buildingTimer = buildingTimer + dt
   local position = vehicle:getPosition()
   local mapId, levelName = mapIdentity()
-  stepTerrain(position,mapId,dt)
-  sceneTimer=sceneTimer+dt;if sceneTimer>=.2 then sceneTimer=0;sceneMode='off';local ok,c=pcall(function()return jsonReadFile('/drivedeck-camera-config.json')end);local now=os.time();if ok and type(c)=='table' and (c.deck=='model-s' or c.deck=='model-three') and type(c.expiresAt)=='number' and c.expiresAt>now and c.expiresAt<=now+4 then sceneRange=math.max(30,math.min(120,tonumber(c.renderDistance) or 120));sceneMode=(c.sceneMode=='absolute' or c.sceneMode=='road' or c.sceneMode=='off') and c.sceneMode or 'full' end end
+  pcall(stepTerrain,position,mapId,dt)
+  sceneTimer=sceneTimer+dt;if sceneTimer>=.2 then sceneTimer=0;sceneMode='off';local ok,c=pcall(function()return jsonReadFile('/drivedeck-camera-config.json')end);local now=os.time();if ok and type(c)=='table' and (c.deck=='model-s' or c.deck=='model-three') and type(c.expiresAt)=='number' and c.expiresAt>now and c.expiresAt<=now+4 then sceneRange=math.max(30,math.min(120,tonumber(c.renderDistance) or 120));sceneMode=(c.sceneMode=='absolute' or c.sceneMode=='road' or c.sceneMode=='off') and c.sceneMode or 'full' end
+    if ok and cameraWanted(c,now) and not extensions.drivedeck_camera then pcall(function()setExtensionUnloadMode('drivedeck_camera','manual');extensions.load('drivedeck_camera')end) end end
   if sceneMode=='absolute' then pcall(function()require('ge/extensions/drivedeck/environment').step(position,dt)end)end
   if sceneMode=='full' or sceneMode=='absolute' then pcall(function()require('ge/extensions/drivedeck/pavement').step(position,vehicle:getDirectionVector(),sceneRange)end)end
   -- Repeat complete batches so a restarted dashboard recovers without a game reload.
@@ -375,11 +397,11 @@ local function onUpdate(dtReal, dtSim, dtRaw)
   local changed = graph ~= lastGraph or mapId ~= lastMapId
   if mapId ~= lastMapId then buildingCenter = nil; buildingNames = nil; buildingQueue = {}; buildingQueueIndex = 1 end
   if not buildingNames and (not buildingCenter or math.abs(position.x - buildingCenter.x) > 650 or math.abs(position.y - buildingCenter.y) > 650) then beginBuildings(position) end
-  stepBuildings(mapId, levelName)
+  pcall(stepBuildings,mapId, levelName)
   if buildingQueueIndex > #buildingQueue and buildingTimer > 8 then buildingQueueIndex = 1; buildingTimer = 0 end
   if buildingQueue[buildingQueueIndex] then send(buildingQueue[buildingQueueIndex]); buildingQueueIndex = buildingQueueIndex + 1 end
   if graph and graph.nodes and (changed or (moved and queueIndex > #queue)) then
-    buildRoads(graph, position, mapId, levelName)
+    pcall(buildRoads,graph, position, mapId, levelName)
     roadTimer = 0; lastGraph = graph; lastMapId = mapId
   end
   -- Resend the SAME batch, allowing the receiver to fill a missing UDP part.
@@ -411,9 +433,17 @@ local function onExtensionLoaded()
   udp = socketLib.udp()
   if udp then udp:settimeout(0) end
   setExtensionUnloadMode(M, 'manual')
+  -- Crash/jump cinematics and the drift, stunt and pursuit signals (idle until the app asks for them).
+  -- Manual unload mode keeps it loaded across level changes (BeamNG warns otherwise).
+  pcall(function() setExtensionUnloadMode('drivedeck_moments', 'manual'); if not extensions.drivedeck_moments then extensions.load('drivedeck_moments') end end)
+end
+-- Lets the other companion extensions send through this socket (prefix: 4-letter packet kind).
+M.sendPacket = function(prefix, value)
+  if not udp or type(prefix) ~= 'string' or #prefix ~= 4 then return end
+  pcall(function() udp:sendto(prefix .. jsonEncode(value), '127.0.0.1', PORT) end)
 end
 local function onExtensionUnloaded() if udp then udp:close(); udp = nil end end
-local function onClientEndMission() terrainScan=nil; terrainCenter=nil;terrainQueue={};terrainMapId=nil; lastGraph = nil; lastMapId = nil; roadCenter = nil; queue = {}; buildingCenter = nil; buildingNames = nil; buildingQueue = {} end
+local function onClientEndMission() terrainScan=nil; terrainCenter=nil;terrainQueue={};terrainMapId=nil;terrainLevel=0;terrainPaved={}; lastGraph = nil; lastMapId = nil; roadCenter = nil; queue = {}; buildingCenter = nil; buildingNames = nil; buildingQueue = {} end
 M.sendTires = function(objectId, vehicleId, encoded, encodedBrakes, encodedDamage)
   local player=be:getPlayerVehicle(0)
   if not udp or not player or player:getID()~=objectId then return end

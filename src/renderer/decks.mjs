@@ -8,6 +8,9 @@ import {ARCH_DECK,archMarkup,updateArch} from './arch.mjs';
 import {m235Markup,updateM235} from './m235.mjs';
 import { vehicleVisual } from './vehicle-identity.mjs';
 import { teslaMarkup, TeslaDecks } from './tesla.mjs';
+import { realityMarkup, RealityView } from './reality.mjs';
+import { eraMarkup, EraView } from './era.mjs';
+import { crashCamButtons, crashCamDialog } from './replay.mjs';
 import { civettaMarkup, updateCivetta } from './civetta.mjs';
 import { homosexualMarkup, updateHomosexual, PlanarG } from './homosexual.mjs';
 import { iadnuyhMarkup, updateIadnuyh } from './iadnuyh.mjs';
@@ -25,6 +28,8 @@ import { ModularDeck, modularMarkup } from './modular.mjs';
 export const DECKS = [
   {id:'martin',name:'Martin',note:'Teal circular instruments. Artwork, navigation or tire pressure at the center.'},
   { id: 'm235', name: 'M235', note: 'Angular instruments, orange illumination, and a central digital speed display.' },
+  { id: 'reality', name: 'Reality View', note: 'A live BeamNG chase view of the world around your car, with turn arrows over the road.', desktopOnly: true },
+  { id: 'era', name: 'Era', note: 'A cockpit from your car\'s era: chrome, seventies woodgrain, eighties digital, nineties or modern. Drifts, jumps and chases in period style.' },
   { id: 'model-s', name: 'Model S', note: 'Minimal instruments. Your BeamNG model, with a dedicated Park view.' },
   {id:'plaid-track',name:'Plaid Track',note:'Track temperatures, clean instruments and a Plaid launch display.'},
   { id: 'model-three', name: 'Model Three', note: 'A light vehicle panel and live navigation, made for the EDGE.' },
@@ -41,6 +46,8 @@ export const DECKS = [
   { id: 'pure', name: 'Ultra Pure', note: 'A light, pared-back digital cockpit.' },
   { id: 'vivace', name: 'Vivace S', note: 'The Cherrier cluster, synced to drive mode.' },
 ];
+// Decks whose map switches between overhead and 3D; they share the choice, like the zoom.
+const DIMENSION_DECKS=new Set(['atlas','ultra','pure']);
 export const decksForPlatform=(platform,unlocked=false)=>[...DECKS,...(platform==='linux'?[ARCH_DECK]:[]),...(unlocked?[ROBOBEAT_DECK]:[])];
 export function resolveDeck(settings, data) {
   return settings.autoDeck && data.connected && vehicleVisual(data).key==='Vivace' ? 'vivace' : settings.deck;
@@ -107,7 +114,7 @@ export class DeckView {
           <canvas id="lyrics-levels" class="lyrics-levels" aria-label="Six-band music visualizer" hidden></canvas>
           <div class="sound-info" id="sound-info"><div class="sound-title-row"><strong id="sound-title">Your soundtrack.</strong><canvas id="song-levels" aria-label="Six-band audio spectrum beside song title" hidden></canvas></div><span id="sound-artist">Play something in your favorite app.</span><small id="sound-status">WINDOWS MEDIA</small><button id="song-levels-toggle" class="song-levels-toggle" aria-pressed="false">Song visualizer</button></div>
         </section>
-        <section class="ultra-map" id="ultra-map"><canvas id="deck-map" aria-label="BeamNG live navigation map"></canvas><div class="map-shade"></div><div class="map-location"><span class="map-location-symbol">${icon('route')}</span><div><strong id="deck-map-title">Your world, in view.</strong><span id="deck-map-subtitle">Connect the map companion</span></div></div><div class="map-compass" id="map-compass">N</div><div class="map-empty" id="map-empty"><span>${icon('route')}</span><strong>The road starts here.</strong><p>Install the companion for BeamNG’s live roads,<br>vehicle position, and active navigation route.</p></div><button class="map-dimension" id="map-dimension" aria-label="Atlas 3D perspective" aria-pressed="false">3D</button><div class="map-zoom"><button id="map-zoom-in" aria-label="Zoom map in">+</button><button id="map-zoom-out" aria-label="Zoom map out">−</button></div><span class="map-source" id="map-source">BEAMNG ROAD NETWORK</span><div class="map-live-dot" id="map-live-dot"></div></section>
+        <section class="ultra-map" id="ultra-map"><canvas id="deck-map" aria-label="BeamNG live navigation map"></canvas><div class="map-shade"></div><div class="map-location"><span class="map-location-symbol">${icon('route')}</span><div><strong id="deck-map-title">Your world, in view.</strong><span id="deck-map-subtitle">Connect the map companion</span></div></div><div class="map-compass" id="map-compass">N</div><div class="map-empty" id="map-empty"><span>${icon('route')}</span><strong>The road starts here.</strong><p>Install the companion for BeamNG’s live roads,<br>vehicle position, and active navigation route.</p></div><button class="map-dimension" id="map-dimension" aria-label="3D map" aria-pressed="false">3D</button><div class="map-zoom"><button id="map-zoom-in" aria-label="Zoom map in">+</button><button id="map-zoom-out" aria-label="Zoom map out">−</button></div><span class="map-source" id="map-source">BEAMNG ROAD NETWORK</span><div class="map-live-dot" id="map-live-dot"></div></section>
         <section class="ultra-dial rev-dial" aria-label="Engine RPM"><svg viewBox="0 0 340 340"><defs><linearGradient id="ultra-rev-gradient" x2="1" y2="1"><stop stop-color="#91e1bc"/><stop offset="1" stop-color="#36a26d"/></linearGradient></defs><circle cx="170" cy="170" r="148" class="ultra-ring-track"/><circle cx="170" cy="170" r="148" class="ultra-ring-fill rev-ring" id="ultra-rpm-ring"/></svg><div class="ultra-dial-value"><span class="ultra-dial-caption">ENGINE</span><strong id="ultra-rpm">—</strong><span class="ultra-unit">× 1000 rpm</span><span class="ultra-dial-detail"><b id="ultra-gear">—</b><span id="ultra-temp">—°C</span></span></div></section>
       </div>
       <div class="ultra-bottom"><div class="ultra-vehicle"><span class="ultra-vehicle-symbol">${icon('car')}</span><div><strong id="ultra-vehicle">BeamNG.drive</strong><span id="ultra-system">Ready for your next drive</span></div></div><div id="ultra-media-slot"></div><div class="ultra-journey"><strong id="ultra-trip">0.0 mi</strong><span id="ultra-time">00:00 this drive</span></div></div>
@@ -122,9 +129,11 @@ export class DeckView {
     ${modularMarkup()}
     ${civettaMarkup()}
     ${teslaMarkup()}
+    ${realityMarkup()}
+    ${eraMarkup()}
     ${plaidMarkup()}
     <div id="sound-bottom-controls" class="sound-bottom-controls" role="group" aria-label="Ultra Sound playback controls" hidden><div class="sound-seek-row"><span id="sound-elapsed">0:00</span><input id="sound-seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Playback position"><span id="sound-duration">0:00</span></div></div>
-    <div class="deck-media" id="deck-media"><div class="deck-song"><div class="deck-art" id="deck-art"><video id="deck-motion" muted loop playsinline disablepictureinpicture hidden></video><img id="deck-art-image" alt="Album artwork" hidden><span>${icon('music')}</span></div><div class="deck-track"><strong id="deck-track">Your soundtrack.</strong><span id="deck-artist">Play something in your favorite app.</span><div class="deck-track-progress"><i id="deck-track-progress"></i></div></div></div><canvas id="deck-levels" class="deck-levels" aria-label="Live six-band Now Playing visualizer, bass to highs" title="System audio · bass to highs" hidden></canvas><div id="mini-lyric" class="mini-lyric" hidden><span class="lyric-lines"></span><span class="lyrics-empty" hidden></span></div><div class="deck-transport"><button id="deck-previous" aria-label="Previous track">${icon('previous')}</button><button id="deck-play" class="deck-play" aria-label="Play or pause">${icon('play')}</button><button id="deck-next" aria-label="Next track">${icon('next')}</button><select id="mini-player-view" class="mini-player-view" aria-label="Mini player display"><option value="visualizer">Visualizer</option><option value="lyrics">Lyrics</option></select></div></div>`;
+    <div class="deck-media" id="deck-media"><div class="deck-song"><div class="deck-art" id="deck-art"><video id="deck-motion" muted loop playsinline disablepictureinpicture hidden></video><img id="deck-art-image" alt="Album artwork" hidden><span>${icon('music')}</span></div><div class="deck-track"><strong id="deck-track">Your soundtrack.</strong><span id="deck-artist">Play something in your favorite app.</span><div class="deck-track-progress"><i id="deck-track-progress"></i></div></div></div><canvas id="deck-levels" class="deck-levels" aria-label="Live six-band Now Playing visualizer, bass to highs" title="System audio · bass to highs" hidden></canvas><div id="mini-lyric" class="mini-lyric" hidden><span class="lyric-lines"></span><span class="lyrics-empty" hidden></span></div><div class="deck-transport"><button id="deck-previous" aria-label="Previous track">${icon('previous')}</button><button id="deck-play" class="deck-play" aria-label="Play or pause">${icon('play')}</button><button id="deck-next" aria-label="Next track">${icon('next')}</button><select id="mini-player-view" class="mini-player-view" aria-label="Mini player display"><option value="visualizer">Visualizer</option><option value="lyrics">Lyrics</option></select>${crashCamButtons(icon)}</div></div>${crashCamDialog(icon)}`;
     this.ids = Object.fromEntries([...root.querySelectorAll('[id]')].map(e=>[e.id,e]));
     this.modular = new ModularDeck(this.ids['modular-deck'], this.ids['ultra-deck'], actions);
     this.lyrics = new LyricsView(this.ids['lyrics-stage'], actions.lyrics, actions.seek);
@@ -136,7 +145,7 @@ export class DeckView {
     this.ids['sound-seek'].onblur=this.ids['sound-seek'].onpointercancel=()=>{this.seeking=false;};
     this.bassPulse=new BassPulse();this.flash=document.createElement("div");this.flash.className="bass-screen-flash";this.flash.setAttribute("aria-hidden","true");root.append(this.flash);
     this.unlockSound=new UnlockSound();this.robobeat=new RobobeatView(this.ids,this.unlockSound);this.martin=new MartinView(this.ids,actions);
-    this.tesla=new TeslaDecks(this.ids,actions);this.plaid=new PlaidView(this.ids,actions,new PlanarG());
+    this.tesla=new TeslaDecks(this.ids,actions);this.reality=new RealityView(this.ids,actions);this.era=new EraView(this.ids,actions);this.plaid=new PlaidView(this.ids,actions,new PlanarG());
     this.motionPlayers=[new MotionArtwork(this.ids['sound-motion'],actions.animationFailed),new MotionArtwork(this.ids['deck-motion'],actions.animationFailed)];
     this.palette=DEFAULT_PALETTE;this.paletteSource=null;this.paletteRequest=0;
     this.levels = new AudioCanvas(this.ids['sound-canvas'],6);
@@ -159,7 +168,7 @@ export class DeckView {
     this.deck = null; this.lastMedia = ''; this.slowAt = 0;
   }
   text(id, value) { const e=this.ids[id]; if (e.textContent!==String(value)) e.textContent=value; }
-  update({ settings, data, map, media, audio, animation, rpm, speed, maxRpm, trip, now }) {
+  update({ settings, data, map, media, audio, animation, rpm, speed, maxRpm, trip, now, moments = null }) {
     const deck = resolveDeck(settings,data);
     const modular = deck === 'modular';
     const gtAtlas = deck === 'gt-atlas';
@@ -182,15 +191,15 @@ export class DeckView {
     if (deck==='classic') { this.miniLyrics.update(media, false, settings.demo); this.root.hidden=true; this.renderMedia(media,settings.demo); return; }
     this.root.hidden=false;
     this.root.dataset.atlasView=gtAtlas?'3d':settings.atlasView||'2d';
-    this.ids['map-dimension'].hidden=deck!=='atlas';this.ids['map-dimension'].setAttribute('aria-pressed',String(settings.atlasView==='3d'));this.text('map-dimension',settings.atlasView==='3d'?'2D':'3D');
+    this.ids['map-dimension'].hidden=!DIMENSION_DECKS.has(deck);this.ids['map-dimension'].setAttribute('aria-pressed',String(settings.atlasView==='3d'));this.text('map-dimension',settings.atlasView==='3d'?'2D':'3D');
     this.root.dataset.mapAppearance=gtAtlas?gtAppearance:settings.mapAppearance === 'light' ? 'light' : 'dark';
     if (deck!==this.deck) {
       this.deck=deck; this.root.dataset.deck=deck;
       if(this.deckBefore==='robobeat'&&deck!=='robobeat')this.unlockSound.stop();this.deckBefore=deck;this.ids['robobeat-deck'].hidden=deck!=='robobeat';this.ids['martin-deck'].hidden=deck!=='martin';this.ids['arch-deck'].hidden=deck!=='arch';this.ids['m235-deck'].hidden=deck!=='m235';
       this.ids['plaid-track-deck'].hidden=deck!=='plaid-track';
-      this.ids['model-s-deck'].hidden=deck!=='model-s';this.ids['model-three-deck'].hidden=deck!=='model-three';
-      this.ids['ultra-deck'].hidden=['modular','plaid-track','martin','robobeat','arch','m235','model-s','model-three','civetta','vivace','iadnuyh','homosexual'].includes(deck); this.ids['iadnuyh-deck'].hidden=deck!=='iadnuyh'; this.ids['homosexual-deck'].hidden=deck!=='homosexual'; this.ids['civetta-deck'].hidden=deck!=='civetta'; this.planarG.reset(); this.ids['vivace-deck'].hidden=deck!=='vivace';
-      this.ids[deck==='plaid-track'?'plaid-media-slot':deck==='martin'?'martin-media-slot':deck==='robobeat'?'robobeat-media-slot':deck==='arch'?'arch-media-slot':deck==='m235'?'m235-media-slot':deck==='model-s'?'model-s-media-slot':deck==='model-three'?'model-three-media-slot':deck==='civetta'?'civetta-media-slot':deck==='homosexual'?'homosexual-media-slot':deck==='iadnuyh'?'iadnuyh-media-slot':deck==='vivace'?'vivace-media-slot':'ultra-media-slot'].append(this.ids['deck-media']);
+      this.ids['model-s-deck'].hidden=deck!=='model-s';this.ids['model-three-deck'].hidden=deck!=='model-three';this.ids['reality-deck'].hidden=deck!=='reality';this.ids['era-deck'].hidden=deck!=='era';
+      this.ids['ultra-deck'].hidden=['modular','plaid-track','martin','robobeat','arch','m235','model-s','model-three','reality','era','civetta','vivace','iadnuyh','homosexual'].includes(deck); this.ids['iadnuyh-deck'].hidden=deck!=='iadnuyh'; this.ids['homosexual-deck'].hidden=deck!=='homosexual'; this.ids['civetta-deck'].hidden=deck!=='civetta'; this.planarG.reset(); this.ids['vivace-deck'].hidden=deck!=='vivace';
+      this.ids[deck==='plaid-track'?'plaid-media-slot':deck==='martin'?'martin-media-slot':deck==='robobeat'?'robobeat-media-slot':deck==='arch'?'arch-media-slot':deck==='m235'?'m235-media-slot':deck==='model-s'?'model-s-media-slot':deck==='model-three'?'model-three-media-slot':deck==='reality'?'reality-media-slot':deck==='era'?'era-media-slot':deck==='civetta'?'civetta-media-slot':deck==='homosexual'?'homosexual-media-slot':deck==='iadnuyh'?'iadnuyh-media-slot':deck==='vivace'?'vivace-media-slot':'ultra-media-slot'].append(this.ids['deck-media']);
     }
     if (modular) {
       this.lyrics.update(media, false, settings.demo);
@@ -203,6 +212,8 @@ export class DeckView {
     const sound = deck === 'sound' || deck === 'lyrics';
     this.updateMiniPlayer(deck, settings, media, audio, now);
     if(['model-s','model-three'].includes(deck))this.tesla.update({deck,settings,data,map,rpm,speed,now});
+    if(deck==='reality')this.reality.update({settings,data,map,rpm,speed,now});
+    if(deck==='era')this.era.update({settings,data,rpm,speed,moments,now});
     if(deck==='plaid-track')this.plaid.update({settings,data,map,rpm,speed,maxRpm,trip,now});
     if(deck==='martin')this.martin.update({settings,data,rpm,speed,maxRpm,map,media,audio,animation,now,trip},this.palette);
     if(deck!=='martin')this.martin.motion.update(null,media,false);
@@ -248,7 +259,7 @@ export class DeckView {
       this.ids['sound-status'].hidden=showLyrics;
       this.text('sound-status',settings.demo?'DEMO · SIMULATED MEDIA':!visual&&!settings.songVisualizer?coverCaption:audio?.error?'AUDIO UNAVAILABLE · SWITCH TO ART AND BACK TO RETRY':audio?.starting?'CONNECTING TO AUDIO OUTPUT':fresh?audio.bands?.some(v=>v>.025)?settings.excludeBeamngAudio===false?'SYSTEM AUDIO · LIVE':'MUSIC AUDIO · LIVE':'WAITING FOR MUSIC':'CONNECTING TO AUDIO OUTPUT');
     }
-    if (!mediaDeck && !['martin','robobeat','arch','m235','model-s','model-three','civetta','homosexual','iadnuyh','vivace'].includes(deck)) this.map.draw(map,{...settings,...(gtAtlas?{mapStyle:'gt-atlas',mapTerrain:false,mapZoom:settings.gtAtlasZoom??1,mapAppearance:gtAppearance,atlasView:'3d',mapHeadingUp:true}:{atlasView:deck==='atlas'?settings.atlasView:'2d'})},now);
+    if (!mediaDeck && !['martin','robobeat','arch','m235','model-s','model-three','reality','era','civetta','homosexual','iadnuyh','vivace'].includes(deck)) this.map.draw(map,{...settings,...(gtAtlas?{mapStyle:'gt-atlas',mapTerrain:false,mapZoom:settings.gtAtlasZoom??1,mapAppearance:gtAppearance,atlasView:'3d',mapHeadingUp:true}:{atlasView:DIMENSION_DECKS.has(deck)?settings.atlasView:'2d'})},now);
     if(!mediaDeck)this.applyGaugePalette(deck);
     if(now-this.slowAt<90)return; this.slowAt=now;
     this.text('ultra-unit',settings.units==='kmh'?'km/h':'mph');

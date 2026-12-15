@@ -1,4 +1,5 @@
-import {DECKS,DeckView} from '../src/renderer/decks.mjs';
+import {DECKS as ALL_DECKS,DeckView} from '../src/renderer/decks.mjs';
+const DECKS=ALL_DECKS.filter(d=>!d.desktopOnly);
 import {DemoDrive,MODES,analyseBands} from './simulation.mjs';
 const $=id=>document.getElementById(id),asset=name=>new URL('./assets/'+name,import.meta.url).href;
 const sim=new DemoDrive(),audio=$('demo-audio');audio.src=asset('flashing-lights.mp3');audio.volume=1;let context,analyser,bytes,gain,last=performance.now(),cover=null,park=null,motion=null,noticeTimer,tourStep=-1,mute=false;

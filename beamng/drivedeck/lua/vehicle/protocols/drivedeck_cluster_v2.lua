@@ -41,6 +41,28 @@ local function componentDamage()
   return result
 end
 
+-- Airborne: every wheel off the ground (the same test BeamNG's airtime statistic uses).
+-- Only the player's car reports, and only when it changes, to the game-engine moments extension.
+local wasAirborne = false
+local function reportAirborne()
+  local ok, player = pcall(function() return playerInfo and playerInfo.firstPlayerSeated end)
+  if not ok or not player or not wheels or not wheels.wheels or (wheels.wheelCount or 0) == 0 then wasAirborne = false; return end
+  local air, intact = true, 0
+  for i = 0, wheels.wheelCount - 1 do
+    local w = wheels.wheels[i]
+    if w and not w.isBroken then
+      intact = intact + 1
+      if w.contactMaterialID1 ~= -1 or w.contactMaterialID2 ~= -1 then air = false; break end
+    end
+  end
+  -- A wreck with every wheel torn off is not flying.
+  if intact == 0 then air = false end
+  if air ~= wasAirborne then
+    wasAirborne = air
+    obj:queueGameEngineLua(string.format('if extensions.drivedeck_moments then extensions.drivedeck_moments.air(%d,%s) end', obj:getID(), tostring(air)))
+  end
+end
+
 local function copyText(target, value, capacity)
   ffi.fill(target, capacity, 0)
   value = tostring(value or '')
@@ -107,6 +129,7 @@ local function fillStruct(o, dtSim)
   probeTimer = probeTimer + dtSim
   if probeTimer > 1 then probeTimer = 0; discover() end
   local e = electrics.values or {}
+  reportAirborne()
   cameraTimer=cameraTimer+(dtSim or 0)
   if cameraTimer>.1 then cameraTimer=0;local left=e.signal_L and e.signal_L~=0;local right=e.signal_R and e.signal_R~=0;if left~=right then obj:queueGameEngineLua(string.format('if not extensions.drivedeck_camera then extensions.load("drivedeck_camera") end;if extensions.drivedeck_camera then extensions.drivedeck_camera.signal(%d,%q) end',obj:getID(),left and 'left' or 'right')) end end
   ffi.copy(o.magic, 'DDK2', 4); o.version = 2
@@ -135,6 +158,10 @@ local function fillStruct(o, dtSim)
   light(e.highbeam, 2); light((e.parkingbrake or 0) > 0.5, 4)
   light(e.tcsActive, 16); light(e.signal_L, 32); light(e.signal_R, 64)
   light(e.oil, 256); light(e.battery, 512); light(e.absActive, 1024)
+  -- Steering input rides in spare high bits so the packet size, and older apps, stay unchanged:
+  -- bits 16-23 hold a signed byte (-127..127), bit 24 marks it present.
+  local steer = math.max(-1, math.min(1, tonumber(e.steering_input) or 0))
+  lights = bit.bor(bit.bor(lights, (math.floor(steer * 127 + 0.5) % 256) * 65536), 16777216)
   o.lights = lights
   tireTimer = tireTimer + (dtSim or 0)
   if tireTimer >= 0.5 and wheels and wheels.wheels and obj.getGroupPressure and obj.getEnvPressure and jsonEncode then

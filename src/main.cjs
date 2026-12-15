@@ -5,6 +5,9 @@ const { pathToFileURL } = require('node:url');
 const currentRelease=require(process.platform==='linux'?'./release-notes-linux.json':'./release-notes.json');
 const {shouldShowNotes}=require('./lib/release-notes.cjs');
 let showInstalledNotes=false,notesSeenFile;
+// Shown once on every PC: BeamNG 0.41 turned all mods off, the companion included. Raise it for a later game update that needs it again.
+const MODS_REMINDER='beamng-0.41';
+let showModsReminder=false,modsReminderFile;
 const { Updates } = require('./lib/updates.cjs');
 const {CameraControl}=require('./lib/camera-control.cjs');
 const { Telemetry } = require('./lib/telemetry.cjs');
@@ -34,7 +37,9 @@ let animated, updates, updateTimer, cameraControl;
 let window, settings, settingsFile, ticker;
 let saveQueue = Promise.resolve();
 let quitting = false;
-const mobile = new MobileServer({root:__dirname,lyrics:()=>lyrics.lookup(media.state),drivingView:(mode,options)=>queueSettings({trafficView:mode,...options}),snapshot:deck=>({version:app.getVersion(),...(deck==='modular'?{modular:desktopModularSnapshot()}:{}),settings:{units:settings.units,cameraFps:settings.cameraFps,renderDistance:settings.renderDistance,trafficView:settings.trafficView,visualizerMotion:settings.visualizerMotion,maxRpm:settings.maxRpm,redline:settings.redline,mapTerrain:settings.mapTerrain},data:telemetry.snapshot(),media:{...media.state,canToggle:false,canNext:false,canPrevious:false,canSeek:false},audio:audio.state}),map:()=>telemetry.mapFeed.snapshot(),preview:()=>{const data=telemetry.snapshot();return vehiclePreviews.get(data.vehicleId,data.vehicleName);}});
+// Identifies the dashboard code the phone gets: when it changes (a new DriveDeck), an open phone page reloads.
+const phoneBuild=(()=>{try{return ['renderer/decks.mjs','renderer/app.js','mobile/mobile.mjs'].map(f=>Math.round(fs.statSync(path.join(__dirname,f)).mtimeMs).toString(36)).join('.')+'-'+app.getVersion();}catch{return app.getVersion();}})();
+const mobile = new MobileServer({root:__dirname,lyrics:()=>lyrics.lookup(media.state),drivingView:(mode,options)=>queueSettings({trafficView:mode,...options}),crashCam:patch=>queueSettings(patch),snapshot:deck=>({version:app.getVersion(),build:phoneBuild,...(deck==='modular'?{modular:desktopModularSnapshot()}:{}),settings:{crashCam:settings.crashCam,cinematicCrashes:settings.cinematicCrashes,cinematicJumps:settings.cinematicJumps,cinematicTarget:settings.cinematicTarget,cinematicQuality:settings.cinematicQuality,cinematicFps:settings.cinematicFps,units:settings.units,cameraFps:settings.cameraFps,renderDistance:settings.renderDistance,trafficView:settings.trafficView,visualizerMotion:settings.visualizerMotion,maxRpm:settings.maxRpm,redline:settings.redline,mapTerrain:settings.mapTerrain},data:telemetry.snapshot(),media:{...media.state,canToggle:false,canNext:false,canPrevious:false,canSeek:false},audio:audio.state}),map:()=>telemetry.mapFeed.snapshot(),preview:()=>{const data=telemetry.snapshot();return vehiclePreviews.get(data.vehicleId,data.vehicleName);}});
 
 function desktopModularSnapshot() {
   if (!settings.modularDesktopConfigured) return { ready: false };
@@ -101,8 +106,9 @@ function registerHandlers() {
   handle('mobile:start',async()=>{try{let state;try{state=await mobile.start({port:settings.mobilePort});}catch(error){if(error.code!=='EADDRINUSE')throw error;state=await mobile.start({port:0});}if(state.port!==settings.mobilePort||!settings.mobileLanding)await queueSettings({mobilePort:state.port,mobileLanding:true});return await pairingCodes(state);}catch{await mobile.stop();return {running:false,links:[],error:'Could not start the phone dashboard. Try again.'};}});
   handle('mobile:stop',()=>mobile.pause());
   handle('mobile:instructions',async()=>{await shell.openExternal('https://drivedecks.app/mobile');return {ok:true};});
+  handle('mods:acknowledge',()=>{fs.writeFileSync(modsReminderFile,JSON.stringify({version:MODS_REMINDER}));showModsReminder=false;return {ok:true};});
   handle('release:acknowledge',()=>{fs.writeFileSync(notesSeenFile,JSON.stringify({version:app.getVersion()}));showInstalledNotes=false;return {ok:true};});
-  handle('app:bootstrap', () => ({ platform:process.platform,currentRelease,showInstalledNotes,settings, telemetry: telemetry.snapshot(), map: telemetry.mapFeed.snapshot(), media: media.state, animation: animated.state, audio: audio.state, displays: displays(), version: app.getVersion(), updates: updates?.snapshot(), fullscreen: window.isFullScreen() }));
+  handle('app:bootstrap', () => ({ platform:process.platform,currentRelease,showInstalledNotes,showModsReminder,settings, telemetry: telemetry.snapshot(), map: telemetry.mapFeed.snapshot(), media: media.state, animation: animated.state, audio: audio.state, displays: displays(), version: app.getVersion(), updates: updates?.snapshot(), fullscreen: window.isFullScreen() }));
   handle('updates:check', () => updates.check());
   handle('updates:download', () => updates.download());
   handle('updates:install', () => updates.install());
@@ -159,6 +165,7 @@ function registerHandlers() {
     const error = await shell.openPath(folder);
     return error ? { ok: false, error } : { ok: true };
   });
+  handle('beamng:mods', async () => ({ off: await require('./lib/companion-state.cjs').modsTurnedOff(require('./lib/platform-paths.cjs').platformPaths().user) }));
   handle('beamng:install', async () => {
     const safety=await require('./lib/companion-state.cjs').companionInstallSafety();if(!safety.ok)return safety;
     const locations=require('./lib/platform-paths.cjs').platformPaths();
@@ -199,6 +206,8 @@ async function createWindow() {
   settingsFile = path.join(app.getPath('userData'), 'settings.json');
   notesSeenFile=path.join(app.getPath('userData'),'release-notes-seen.json');
   const existingSettings=fs.existsSync(settingsFile);
+  modsReminderFile=path.join(app.getPath('userData'),'mods-reminder-seen.json');
+  showModsReminder=!smoke&&shouldShowNotes(modsReminderFile,MODS_REMINDER,true);
   showInstalledNotes=!smoke&&shouldShowNotes(notesSeenFile,app.getVersion(),existingSettings);
   if(!existingSettings)fs.writeFileSync(notesSeenFile,JSON.stringify({version:app.getVersion()}));
   settings = readSettings(settingsFile);notifications.configure(settings);
@@ -238,13 +247,20 @@ async function createWindow() {
   telemetry.mapFeed.on('update', patch => send('map:state', patch));
   const cameraRoot=require('./lib/platform-paths.cjs').platformPaths().user;
   cameraControl=new CameraControl({root:cameraRoot});
-  let cameraBusy=false,cameraStamp=0,cameraNext=0;
+  const {readCameraFrame}=require('./lib/camera-frames.cjs');
+  let cameraBusy=false,cineUntil=0;const cameraNext={},cameraStamps={};
   const cameraTimer=setInterval(async()=>{
-    const config=cameraControl.update(settings,{sceneDeck:mobile.sceneDeck(),visible:!quitting&&window&&!window.isDestroyed()&&window.isVisible()&&!window.isMinimized()});
-    if(!config.cameraEnabled||cameraBusy||Date.now()<cameraNext)return;
-    cameraNext=Date.now()+1000/config.fps;cameraBusy=true;
-    try{const file=path.join(cameraRoot,'drivedeck-side-camera.png'),stat=await fs.promises.stat(file);if(Date.now()-stat.mtimeMs>900||stat.mtimeMs===cameraStamp||stat.size>700000)return;const meta=JSON.parse(await fs.promises.readFile(path.join(cameraRoot,'drivedeck-side-camera.json'),'utf8'));if(!['left','right'].includes(meta.side))return;const bytes=await fs.promises.readFile(file);if(bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||quitting)return;cameraStamp=stat.mtimeMs;send('camera:frame',{side:meta.side,image:'data:image/png;base64,'+bytes.toString('base64')});}catch{}finally{cameraBusy=false;}
-  },33);
+    const shown=!quitting&&window&&!window.isDestroyed()&&window.isVisible()&&!window.isMinimized(),[cw,ch]=shown?window.getContentSize():[0,0];
+    const config=cameraControl.update(settings,{sceneDeck:mobile.sceneDeck(),visible:shown,windowAspect:ch>0?cw/ch:null});
+    // Replay frames are only read while the companion reports a shot being recorded (and a moment after).
+    const moments=telemetry.moments;if(moments?.replay&&Date.now()-(telemetry.momentsAt||0)<1000)cineUntil=Date.now()+800;
+    if(cameraBusy)return;
+    // Several cameras can run at once (side camera and live car model); each is polled at its own rate,
+    // a little faster than the game writes so a frame is never held a full period.
+    const due=[['cine',config.cine&&Date.now()<cineUntil?config.cine.fps:0],['chase',config.chase?.fps],['side',config.cameraEnabled&&config.fps],['car',config.car?.fps]].filter(([kind,fps])=>fps>0&&Date.now()>=(cameraNext[kind]||0));
+    if(!due.length)return;cameraBusy=true;
+    try{for(const [kind,fps] of due){cameraNext[kind]=Date.now()+1000/(fps*1.5);const frame=await readCameraFrame(cameraRoot,kind,cameraStamps[kind]).catch(()=>null);if(frame&&!quitting){cameraStamps[kind]=frame.stamp;send('camera:frame',{kind,side:frame.side,type:frame.type,bytes:frame.bytes,cost:frame.cost,shot:frame.shot,shotKind:frame.shotKind,t:frame.t});}}}finally{cameraBusy=false;}
+  },15);
   app.once('before-quit',()=>{clearInterval(cameraTimer);cameraControl.stop();});
   let mapTick = 0;
   ticker = setInterval(() => { send('telemetry:state', telemetry.snapshot()); syncAudio(); if (++mapTick % 15 === 0) send('map:state', { connected: telemetry.mapFeed.snapshot().connected }); }, 1000 / 30);

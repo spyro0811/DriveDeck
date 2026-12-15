@@ -4,10 +4,14 @@ export function perspectiveProjection(position,heading,headingUp,w,h,zoom){
  const angle=headingUp?heading*Math.PI/180:0,c=Math.cos(angle),s=Math.sin(angle),scale=Math.min(w,h)/1050*zoom,depth=h*.85;
  const camera=(x,y)=>{const dx=x-position[0],dy=y-position[1];return {x:(c*dx-s*dy)*scale,f:(s*dx+c*dy)*scale}};
  const screen=(p,z=0)=>{const raw=1+p.f/depth;if(raw<.2-1e-9)return null;const d=Math.max(.2,raw);return {x:w/2+p.x/d,y:h*.08+h*.60/d-z*scale/d,factor:1/d}};
- return {project:(x,y,z=0)=>screen(camera(x,y),z),clipPolygon:vertices=>{
-  const near=-depth*.8,input=vertices.map(v=>({...v,...camera(v.wx,v.wy)})),out=[];
-  for(let i=0;i<input.length;i++){const a=input[i],b=input[(i+1)%input.length],ai=a.f>=near,bi=b.f>=near;if(ai)out.push(a);if(ai!==bi){const t=(near-a.f)/(b.f-a.f);out.push({x:a.x+(b.x-a.x)*t,f:near+.001,u:a.u+(b.u-a.u)*t,v:a.v+(b.v-a.v)*t});}}
-  return out.map(p=>({...screen(p),u:p.u,v:p.v}));
+ return {project:(x,y,z=0)=>screen(camera(x,y),z),
+ // Highest screen row that any of these ground points can reach.
+ top:points=>{const f=Math.max(...points.map(([x,y])=>camera(x,y).f));return h*.08+h*.60/Math.max(1,1+f/depth);},
+ // Ground picture (u east, v south, size metres per pixel) to screen, as ctx.transform values exact along row y.
+ row:(y,west,north,size)=>{
+  const d=h*.60/(y-h*.08);if(!(d>0))return null;
+  const k=-h*.60/(d*d*depth),o=camera(west,north),r=size*scale;
+  return [c*r/d,s*r*k,s*r/d,-c*r*k,w/2+o.x/d,y+(o.f-(d-1)*depth)*k];
  },segment:(x1,y1,x2,y2)=>{
   let a=camera(x1,y1),b=camera(x2,y2);const near=-depth*.8;
   if(a.f<near&&b.f<near)return null;

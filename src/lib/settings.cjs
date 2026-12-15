@@ -5,9 +5,9 @@ const { sanitizeLayout, sanitizePresets, sanitizeModularAppearance, starterPrese
 
 const THEMES = ['aura', 'etk', 'hirochi', 'ibishu', 'bmw', 'porsche', 'ferrari', 'custom'];
 const WIDGETS = ['media', 'vehicle', 'journey'];
-const DECKS = ['plaid-track','martin', 'm235', 'model-s', 'model-three', 'civetta', 'homosexual', 'iadnuyh', 'ultra', 'atlas', 'gt-atlas', 'pure', 'sound', 'lyrics', 'modular', 'levels', 'vivace'];
+const DECKS = ['plaid-track','martin', 'm235', 'model-s', 'model-three', 'civetta', 'homosexual', 'iadnuyh', 'ultra', 'atlas', 'gt-atlas', 'pure', 'sound', 'lyrics', 'modular', 'levels', 'vivace', 'reality', 'era'];
 const DEFAULTS = Object.freeze({
-  notificationsEnabled:false,notificationsScope:'all',notificationPromptSeen:false,notificationPreviews:true, mobilePort:49259, mobileLanding:false, excludeBeamngAudio:true, cameraFps:5,renderDistance:120,trafficView:'full',visualizerMotion:100, bassFlash:false,
+  notificationsEnabled:false,notificationsScope:'all',notificationPromptSeen:false,notificationPreviews:true, mobilePort:49259, mobileLanding:false, excludeBeamngAudio:true, cameraFps:5,renderDistance:120,trafficView:'full',realityFps:12,realityQuality:'balanced',liveCarModel:true,crashCam:true,crashCamCollapsed:false,cinematicCrashes:true,cinematicJumps:true,cinematicTarget:'app',cinematicQuality:'high',cinematicFps:30,momentOverlays:true,eraMode:'auto',visualizerMotion:100, bassFlash:false,
   theme: 'aura', autoTheme: true, units: 'mph', layout: 'touring', deck: 'ultra', autoDeck: false,
   animatedArtwork: true, animationOrder: ['canvas','apple'], canvasEnabled: true, appleEnabled: true,
   miniPlayerView: 'visualizer', songVisualizer: false, audioView: 'artwork', mapZoom: 1, mapAppearance: 'dark', gtAtlasAppearance: 'light', gtAtlasZoom: 1, atlasView: '2d', mapTerrain: true, mapHeadingUp: true, demoDriveMode: 'comfort', civettaPage: 'auto',
@@ -44,6 +44,16 @@ function validateSettings(input = {}, {platform=process.platform} = {}) {
     cameraFps:Math.round(number('cameraFps',0,30)),
     renderDistance:number('renderDistance',30,120),
     trafficView:['absolute','full','road','off'].includes(input.trafficView)?input.trafficView:'full',
+    realityFps:number('realityFps',5,60),
+    realityQuality:['low','balanced','high','ultra','max'].includes(input.realityQuality)?input.realityQuality:'balanced',
+    liveCarModel:input.liveCarModel!==false,
+    cinematicCrashes:input.cinematicCrashes!==false,cinematicJumps:input.cinematicJumps!==false,momentOverlays:input.momentOverlays!==false,
+    cinematicTarget:['app','game','both'].includes(input.cinematicTarget)?input.cinematicTarget:'app',
+    crashCam:input.crashCam!==false,
+    crashCamCollapsed:input.crashCamCollapsed===true,
+    cinematicQuality:['low','balanced','high','ultra','max'].includes(input.cinematicQuality)?input.cinematicQuality:'high',
+    cinematicFps:Number.isFinite(Number(input.cinematicFps))?Math.max(10,Math.min(60,Math.round(Number(input.cinematicFps)))):30,
+    eraMode:['auto','chrome','seventies','digital','nineties','modern'].includes(input.eraMode)?input.eraMode:'auto',
     visualizerMotion:number('visualizerMotion',0,200),
     bassFlash:input.robobeatUnlocked===true&&input.bassFlash===true,
     animatedArtwork: input.animatedArtwork !== false,
